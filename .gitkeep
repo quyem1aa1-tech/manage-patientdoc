@@ -1,2 +1,2 @@
-mkdir -p third_party src/include modules apps
-touch third_party/.gitkeep src/include/.gitkeep modules/.gitkeep apps/.gitkeep
+mkdir -p third_party include modules apps
+touch third_party/.gitkeep include/.gitkeep modules/.gitkeep apps/.gitkeep
