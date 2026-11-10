@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+# clangd Configuration File (.clangd)
+# ------------------------------------------------------------------------------
+
+# Compiler flags and build database settings
+CompileFlags:
+  # Directory where compile_commands.json is located
+  CompilationDatabase: "build"
+
+  # Add extra compiler flags for code analysis
+  Add:
+    - "-Wall"
+    - "-Wextra"
+    - "-Wpedantic"
+
+# Real-time diagnostic and linting settings
+Diagnostics:
+  # Enable clang-tidy checks inside the editor
+  ClangTidy:
+    FastCheckFilter: Loose
+
+  # Do not report unused includes in header files
+  UnusedIncludes: Strict
+
+  # Suppress specific warning codes if needed
+  # Suppress:
+  #   - "-Wunused-variable"
+
+# Background indexing for fast symbol navigation
+Index:
+  # Index the repository in the background
+  Background: Build
+
+# Inlay hints displayed inline in the editor
+InlayHints:
+  # Enable inline type and parameter hints
+  Enabled: true
+  # Show parameter names in function calls
+  ParameterNames: false
+  # Show deduced types for 'auto' variables
+  DeducedTypes: true
+  # Show field names in designated initializers
+  Designators: true

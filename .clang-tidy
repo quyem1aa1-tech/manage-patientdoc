@@ -1,0 +1,42 @@
+# Checks: Enabled checks start with nothing or '+', disabled ones start with '-'
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  modernize-*,
+  cppcoreguidelines-*,
+  misc-*,
+  readability-*,
+
+  # === Selective Disables ===
+  # Avoid forcing trailing return type syntax (auto func() -> void)
+  -modernize-use-trailing-return-type,
+
+  # Allow pointer arithmetic (essential for custom allocators, buffers, and low-level code)
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+
+  # Allow reinterpret_cast when needed for low-level byte manipulation
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+
+  # Do not nag about magic numbers in tests or low-level constants
+  -readability-magic-numbers,
+
+  # Avoid noise about uppercase/lowercase identifier naming conventions for now
+  -readability-identifier-naming
+
+# Treat warnings as errors (keep false initially to avoid breaking early development)
+WarningsAsErrors: ''
+
+# Only check project headers, exclude external/system headers (e.g., standard library)
+HeaderFilterRegex: '(src|include)/.*'
+
+# Integrate with .clang-format when applying automatic fixes
+FormatStyle: file
+
+# Fine-tuning individual check behaviors
+CheckOptions:
+  # Flag pass-by-value if parameter size exceeds this threshold (bytes)
+  performance-unnecessary-value-param.AllowedTypes: ''
+  
+  # Ensure std::move is used effectively
+  performance-move-const-arg.CheckTriviallyCopyable: true

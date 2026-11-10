@@ -1,0 +1,33 @@
+
+# Clang-Format configuration file
+BasedOnStyle: LLVM
+Standard: c++20
+
+# Indentation and Tab rules
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+IndentCaseLabels: true
+AccessModifierOffset: -4
+
+# Pointer and Reference alignment (e.g., char* argv[] instead of char *argv[])
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+# Brace placement
+# Set to 'Attach' to keep braces on the same line (K&R / WebKit style)
+# Set to 'Allman' to break braces to a new line
+BreakBeforeBraces: Attach
+
+# Line wrapping and column width limit
+ColumnLimit: 100
+
+# Spacing rules
+SpaceBeforeParens: ControlStatements
+SpaceInEmptyParentheses: false
+SpacesInAngles: false
+SpaceAfterTemplateKeyword: true
+
+# Include management
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup

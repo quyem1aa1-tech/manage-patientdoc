@@ -1,0 +1,60 @@
+name: Main Branch Gatekeeper
+
+# Trigger only when merging into or pushing directly to main
+on:
+  pull_request:
+    branches: [ "main" ]
+  push:
+    branches: [ "main" ]
+
+jobs:
+  validate-and-build:
+    name: Lint, Check, and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Check out the repository source code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Install all required compilers and tools
+      - name: Install build tools and analyzers
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            clang-format \
+            clang-tidy \
+            shellcheck
+
+      # Step 3: Check C++ code formatting without modifying files
+      - name: Verify C++ format (.clang-format)
+        run: |
+          find src include \( -name "*.cpp" -o -name "*.hpp" \) | xargs clang-format --dry-run --Werror
+          echo "Code formatting is clean."
+
+      # Step 4: Check Shell scripts for safety and syntax bugs
+      - name: Verify Shell scripts (.shellcheckrc)
+        run: |
+          if [ -d "scripts" ] && [ -n "$(find scripts -name '*.sh')" ]; then
+            shellcheck scripts/*.sh
+            echo "Shell scripts passed."
+          else
+            echo "No shell scripts found to check."
+          fi
+
+      # Step 5: Configure the project using CMake preset
+      - name: Configure CMake (Debug mode)
+        run: cmake --preset debug
+
+      # Step 6: Build the project
+      - name: Build project
+        run: cmake --build --preset debug
+
+      # Step 7: Run static analysis with clang-tidy
+      - name: Run Clang-Tidy analysis
+        run: |
+          find src -name "*.cpp" | xargs clang-tidy -p build/debug --warnings-as-errors='*'
+          echo "Clang-tidy analysis passed."

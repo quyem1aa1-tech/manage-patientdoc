@@ -1,0 +1,62 @@
+# ==========================================
+# 1. Build Directories & Binaries
+# ==========================================
+build/
+bin/
+out/
+cmake-build-*/
+
+# Compiled object files and temporary libraries
+*.o
+*.obj
+*.so
+*.dylib
+*.a
+*.dll
+*.exe
+
+# ==========================================
+# 2. CMake & Ninja Artifacts
+# ==========================================
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+.ninja_deps
+.ninja_log
+
+# ==========================================
+# 3. Crash Dumps & Sanitizer Logs
+# ==========================================
+core
+core.*
+vgcore.*
+*.dSYM/
+asan.log*
+ubsan.log*
+
+# ==========================================
+# 4. Editors & IDEs
+# ==========================================
+# CLion / IntelliJ
+.idea/
+cmake-build-debug/
+cmake-build-release/
+
+# Visual Studio
+.vs/
+*.sln
+*.vcxproj*
+
+# VS Code (Ignore all user state, keep shared project configs)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ==========================================
+# 5. Operating System Files
+# ==========================================
+.DS_Store
+Thumbs.db

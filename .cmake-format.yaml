@@ -1,0 +1,34 @@
+# ------------------------------------------------------------------------------
+# Formatting options
+# ------------------------------------------------------------------------------
+format:
+  # Maximum characters per line before wrapping
+  line_width: 80
+
+  # Number of spaces for each indentation level
+  tab_size: 4
+
+  # Use spaces instead of tab characters
+  use_tabchars: false
+
+  # Convert command names to lowercase (e.g., add_executable)
+  command_case: lower
+
+  # Keep keywords in uppercase (e.g., PUBLIC, PRIVATE, INTERFACE)
+  keyword_case: upper
+
+  # Automatically wrap long argument lists
+  wrap_macro_args: true
+
+  # Do not automatically reorder sub-arguments
+  autosort_subargs: false
+
+# ------------------------------------------------------------------------------
+# Comment and markup options
+# ------------------------------------------------------------------------------
+markup:
+  # Enable automatic formatting for comments
+  enable_markup: true
+
+  # Treat the first comment block as literal text (do not reformat it)
+  first_comment_is_literal: true
