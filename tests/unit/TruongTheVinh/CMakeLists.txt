@@ -1,0 +1,26 @@
+
+# SMOKE TEST
+
+add_executable(test_vinh test_text_processor.cpp)
+
+target_link_libraries(test_vinh 
+    PRIVATE
+    internal_core
+    mod_truongthevinh
+    warning_flags
+)
+
+target_include_directories(test_vinh PRIVATE
+    ${CMAKE_SOURCE_DIR}/modules/TruongTheVinh
+)
+
+
+# IO TEST
+
+# USER TEST
+
+# INTEGRATION TEST
+
+# E2E TEST
+
+
