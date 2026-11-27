@@ -53,7 +53,8 @@ cmake-build-release/
 # VS Code (Ignore all user state, keep shared project configs)
 .vscode/*
 !.vscode/settings.json
-!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/task.json
 
 # ==========================================
 # 5. Operating System Files
