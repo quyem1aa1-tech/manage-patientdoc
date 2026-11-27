@@ -1,5 +1,8 @@
+# LOGIC MODULE
+
 add_library(mod_truongthevinh STATIC
     TextProcessor.cpp
+    InvertedIndex.cpp
 )
 
 target_include_directories(mod_truongthevinh PRIVATE

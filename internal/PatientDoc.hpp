@@ -21,6 +21,7 @@ struct Patient {
 
     ~Patient() = default;
 
+    // avoid copy constructor
     Patient(const Patient&) = delete;
     auto operator=(const Patient&) -> Patient& = delete;
 

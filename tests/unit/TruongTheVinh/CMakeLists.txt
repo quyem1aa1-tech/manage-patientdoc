@@ -15,9 +15,17 @@ target_include_directories(test_vinh PRIVATE
 )
 
 
-# IO TEST
-
 # USER TEST
+
+add_executable(user_test_vinh test_user_processor.cpp)
+
+target_link_libraries(user_test_vinh
+PRIVATE
+    mod_truongthevinh
+    warning_flags
+)
+
+# IO TEST
 
 # INTEGRATION TEST
 

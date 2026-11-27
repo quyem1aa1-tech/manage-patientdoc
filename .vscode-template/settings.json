@@ -18,7 +18,8 @@
     },
     "clangd.arguments": [
         "--clang-tidy",
-        "--background-index"
+        "--background-index",
+        "--header-insertion=never"
     ],
     "python.REPL.enableREPLSmartSend": false
 }
