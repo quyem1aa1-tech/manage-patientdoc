@@ -25,6 +25,14 @@ PRIVATE
     warning_flags
 )
 
+add_executable(test_search test_user_search.cpp)
+
+target_link_libraries(test_search
+PRIVATE
+    mod_truongthevinh
+    warning_flags
+)
+
 # IO TEST
 
 # INTEGRATION TEST
