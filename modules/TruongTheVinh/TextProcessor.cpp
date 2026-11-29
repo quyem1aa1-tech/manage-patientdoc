@@ -7,9 +7,6 @@
 #include <string_view>
 #include <utility>
 
-constexpr int MAXAGE = 100;
-constexpr int MINAGE = 0;
-
 namespace indexing {
 
 // Normalize uppercase letters to lowercase letters
@@ -53,14 +50,15 @@ void uniqueTokens(std::vector<std::string>& tokens) {
 }
 
 // Check the patient age
-[[nodiscard]] auto tokenizeAge(int age) -> std::vector<std::string> {
-    if (age < MINAGE || age > MAXAGE) {
+[[nodiscard]] auto tokenizeAge(int in_age) -> std::vector<std::string> {
+
+    
+    if (!clinic::isValidAge(in_age)) {
         return {};
     }
 
-    return {std::to_string(age)};
+    return {std::to_string(in_age)};
 }
-
 
 // Return 4 token blocks
 [[nodiscard]] auto processPatient(const clinic::Patient& patient) -> indexing::TokenizedPatient {

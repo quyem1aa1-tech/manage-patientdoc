@@ -1,5 +1,6 @@
 #pragma once
 
+#include <PatientDoc.hpp>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -9,6 +10,15 @@
 namespace indexing {
 
 using IdList = std::vector<std::string>;
+
+enum class SearchField : std::uint8_t
+{
+    Name,
+    Age,
+    Diagosis,
+    Note,
+    All
+};
 
 class InvertedIndex {
 
@@ -24,6 +34,7 @@ private:
         TokenList noteTokens;
     };
 
+    // find token -> list Ids
     FieldIndex nameIndex_;
     FieldIndex diagnosisIndex_;
     FieldIndex ageIndex_;
@@ -32,25 +43,31 @@ private:
     // find id -> return list tokens (DocTokens)
     std::unordered_map<std::string, DocTokens> forwardIndex_;
 
+    // search all 
+    [[nodiscard]] auto searchAll(const TokenList& in_tokens) const -> IdList;
+
 public:
-    auto addDoc(std::string_view in_id, std::string_view in_name, int in_age,
-                std::string_view in_diagnosis, std::string_view in_note) -> bool;
+    auto addDoc(const clinic::Patient& in_patient) -> bool;
 
     auto deleteDoc(std::string_view in_id) -> bool;
 
-    auto updateDoc(std::string_view in_id, std::string_view in_name, int in_age,
-                   std::string_view in_diagnosis, std::string_view in_note) -> bool;
+    auto updateDoc(const clinic::Patient& in_patient) -> bool;
 
-    [[nodiscard]] auto static isValidPatientId(std::string_view in_id) noexcept -> bool;
-    [[nodiscard]] auto searchName(std::string_view in_name) const -> IdList;
-    [[nodiscard]] auto searchDiagnosis(std::string_view in_diagnosis) const -> IdList;
-    [[nodiscard]] auto searchAge(int in_age) const -> IdList;
-    [[nodiscard]] auto searchNote(std::string_view in_note) const -> IdList;
+
+    // Core lookup (fields: Name, Age, Diagnosis, Note)
+    [[nodiscard]] auto search(SearchField in_field, std::string_view in_query) const -> IdList; // List Ids
+
+    // Check && List 
+    [[nodiscard]] auto contains(std::string_view in_id) const -> bool; // Check if ID exists
+    [[nodiscard]] auto size() const noexcept -> std::size_t; // The number of existing Ids
+    [[nodiscard]] auto getAllIds() const -> IdList; // List all Ids
+
+
 
     InvertedIndex() = default;
-    ~InvertedIndex() = default;
 
     // avoid copy constructor
+    ~InvertedIndex() = default;
     InvertedIndex(const InvertedIndex&) = delete;
     auto operator=(const InvertedIndex&) -> InvertedIndex& = delete;
     InvertedIndex(InvertedIndex&&) noexcept = default;
