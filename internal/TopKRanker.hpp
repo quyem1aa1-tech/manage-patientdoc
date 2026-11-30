@@ -16,15 +16,15 @@ enum FieldMask : uint8_t {
 // Passed from query (Person 3)
 struct CandidatePosting {
     std::string doc_id;
-    uint16_t name_tf  = 0;  // Query term hits in full_name
-    uint16_t diag_tf  = 0;  // Query term hits in diagnosis
-    uint16_t notes_tf = 0;  // Query term hits in clinical_notes
+    uint16_t name_tf  = 0;  // Query term frequency in full_name
+    uint16_t diag_tf  = 0;  // Query term frequency in diagnosis
+    uint16_t note_tf = 0;  // Query term frequency in clinical_notes
 
     [[nodiscard]] uint8_t fieldMask() const {
         uint8_t mask = FIELD_NONE;
         if (name_tf  > 0) mask |= FIELD_NAME;
         if (diag_tf  > 0) mask |= FIELD_DIAG;
-        if (notes_tf > 0) mask |= FIELD_NOTES;
+        if (note_tf > 0) mask |= FIELD_NOTES;
         return mask;
     }
 };
@@ -40,7 +40,7 @@ class TopKRanker {
     private:
         double w_name;
         double w_diag;
-        double w_notes;
+        double w_note;
 
         /*
         Return better score, tie break with smaller ID
@@ -60,8 +60,8 @@ class TopKRanker {
         /*
         Setup weights for each field (name, diagnosis, notes) in the scoring formula
         */
-        TopKRanker(double w_name = 3.0, double w_diag = 2.0, double w_notes = 1.0)
-            : w_name(w_name), w_diag(w_diag), w_notes(w_notes) {}
+        TopKRanker(double w_name = 3.0, double w_diag = 2.0, double w_note = 1.0)
+            : w_name(w_name), w_diag(w_diag), w_note(w_note) {}
         
         /*
         Return a score using a formula

@@ -10,4 +10,6 @@ target_link_libraries(test_trie_vinh
         warning_flags
 )
 
+target_include_directories(test_trie_vinh PRIVATE ${CMAKE_SOURCE_DIR}/modules/TrinhTranVinh)
+
 add_test(NAME TrinhTranVinhTests COMMAND test_trie_vinh)

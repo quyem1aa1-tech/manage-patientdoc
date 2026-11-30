@@ -21,7 +21,7 @@ namespace Autocorrect {
     double TopKRanker::computeScore(const CandidatePosting& cand) const {
         return w_diag  * static_cast<double>(cand.diag_tf) +
                w_name  * static_cast<double>(cand.name_tf) +
-               w_notes * static_cast<double>(cand.notes_tf);
+               w_note * static_cast<double>(cand.note_tf);
     }
 
     /*

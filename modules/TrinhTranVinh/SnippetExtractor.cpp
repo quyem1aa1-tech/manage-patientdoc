@@ -61,27 +61,27 @@ namespace Autocorrect {
     /*
     Return the best display field (required ScoredDoc.matched_fields) for a given PatientDoc.
     */
-    const std::string& SnippetExtractor::selectDisplayField(const PatientDoc& doc, uint8_t matched_fields) {
+    const std::string& SnippetExtractor::selectDisplayField(const clinic::Patient& doc, uint8_t matched_fields) {
         if ((matched_fields & Autocorrect::FIELD_DIAG) && !doc.diagnosis.empty()) {
             return doc.diagnosis;
         }
         if ((matched_fields & Autocorrect::FIELD_NAME) && !doc.name.empty()) {
             return doc.name;
         }
-        if ((matched_fields & Autocorrect::FIELD_NOTES) && !doc.notes.empty()) {
-            return doc.notes;
+        if ((matched_fields & Autocorrect::FIELD_NOTES) && !doc.note.empty()) {
+            return doc.note;
         }
 
         // Fallback for empty queries
         if (!doc.diagnosis.empty()) return doc.diagnosis;
         if (!doc.name.empty()) return doc.name;
-        return doc.notes;
+        return doc.note;
     }
 
     /*
     Create a snippet(highlight) on a list of queries, required ScoredDoc.matched_fields for a given PatientDoc.
     */
-    std::string SnippetExtractor::buildSnippet(const PatientDoc& doc,
+    std::string SnippetExtractor::buildSnippet(const clinic::Patient& doc,
                              const std::vector<std::string>& query_tokens,
                              uint8_t matched_fields) const {
                             

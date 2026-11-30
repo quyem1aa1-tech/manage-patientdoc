@@ -1,3 +1,5 @@
+#include "InvertedIndex.hpp"
+#include "PatientDoc.hpp"
 #include "Trie.hpp"
 #include "IndexInspector.hpp"
 #include <cassert>
@@ -6,6 +8,7 @@
 
 using namespace indexing;
 using namespace Autocorrect;
+using namespace clinic;
 
 using Clock = std::chrono::steady_clock;
 
@@ -19,11 +22,20 @@ auto main(int argc, char* argv[]) -> int {
     trie.remove("diabetes");
     assert(!trie.contains("diabetes"));
 
-    
+    InvertedIndex map;
 
+    {
+        auto p1 = createPatient("IUP-000001-2026", "Minh", 10, "Diabetes", "Patient is really fat.");
+        auto p2 = createPatient("IUP-000002-2026", "Man", 4, "Cardiac", "Patient might be heartbroken.");
+        auto p3 = createPatient("IUP-000003-2026", "My", 16, "Neurodivergent", "Patient is a bit stupid.");
+
+        if (p1.has_value()) map.addDoc(*p1);
+        if (p2.has_value()) map.addDoc(*p2);
+        if (p3.has_value()) map.addDoc(*p3);
+    }
 
     auto t0 = Clock::now();
-    auto tokens = IndexInspector::getFieldTokens(SearchField::Name, InvertedIndex());
+    auto tokens = IndexInspector::getFieldTokens(SearchField::Note, map);
     
     auto t1 = Clock::now();
 
@@ -33,8 +45,7 @@ auto main(int argc, char* argv[]) -> int {
     auto t2 = Clock::now();
 
     for (const auto& token : tokens) {
-        assert(trie.contains(token));
-        std::cout << token << "\n";
+        assert(trie.contains(token) && "Contains went wrong.");
     }
     auto t3 = Clock::now();
 

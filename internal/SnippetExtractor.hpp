@@ -5,15 +5,9 @@
 #include <utility>
 #include <vector>
 
-namespace Autocorrect {
+#include "PatientDoc.hpp"
 
-// Main document structure
-struct PatientDoc {
-    std::string id;
-    std::string name;
-    std::string diagnosis;
-    std::string notes;
-};
+namespace Autocorrect {
 
 class SnippetExtractor {
     private:
@@ -35,7 +29,7 @@ class SnippetExtractor {
         /*
         Return the best display field (required ScoredDoc.matched_fields) for a given PatientDoc.
         */
-        static const std::string& selectDisplayField(const PatientDoc& doc, uint8_t matched_fields);
+        static const std::string& selectDisplayField(const clinic::Patient& doc, uint8_t matched_fields);
     
     public:
         /*
@@ -53,7 +47,7 @@ class SnippetExtractor {
         /*
         Create a snippet(higtlight) on a list of queries, required ScoredDoc.matched_fields for a given PatientDoc.
         */
-        std::string buildSnippet(const PatientDoc& doc,
+        std::string buildSnippet(const clinic::Patient& doc,
                              const std::vector<std::string>& query_tokens,
                              uint8_t matched_fields) const;
 
