@@ -5,7 +5,7 @@
 # Compiler flags and build database settings
 CompileFlags:
   # Directory where compile_commands.json is located
-  CompilationDatabase: "build/debug"
+  CompilationDatabase: "build"
 
   # Add extra compiler flags for code analysis
   Add:
