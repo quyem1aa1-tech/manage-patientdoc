@@ -45,6 +45,7 @@ target_compile_options(
 # ADD SUBDIRECTORIES
 # ==============================================================================
 
+enable_testing()
 add_subdirectory(tests)
 add_subdirectory(modules)
 

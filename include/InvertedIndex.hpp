@@ -9,18 +9,14 @@
 
 namespace indexing {
 
+struct IndexInspector;
 using IdList = std::vector<std::string>;
 
-enum class SearchField : std::uint8_t
-{
-    Name,
-    Age,
-    Diagosis,
-    Note,
-    All
-};
+enum class SearchField : std::uint8_t { Name, Age, Diagosis, Note, All };
 
 class InvertedIndex {
+
+    friend struct IndexInspector;
 
 private:
     using IdSet = std::unordered_set<std::string>;
@@ -43,7 +39,7 @@ private:
     // find id -> return list tokens (DocTokens)
     std::unordered_map<std::string, DocTokens> forwardIndex_;
 
-    // search all 
+    // search all
     [[nodiscard]] auto searchAll(const TokenList& in_tokens) const -> IdList;
 
 public:
@@ -53,16 +49,14 @@ public:
 
     auto updateDoc(const clinic::Patient& in_patient) -> bool;
 
-
     // Core lookup (fields: Name, Age, Diagnosis, Note)
-    [[nodiscard]] auto search(SearchField in_field, std::string_view in_query) const -> IdList; // List Ids
+    [[nodiscard]] auto search(SearchField in_field,
+                              std::string_view in_query) const -> IdList; // List Ids
 
-    // Check && List 
+    // Check && List
     [[nodiscard]] auto contains(std::string_view in_id) const -> bool; // Check if ID exists
-    [[nodiscard]] auto size() const noexcept -> std::size_t; // The number of existing Ids
-    [[nodiscard]] auto getAllIds() const -> IdList; // List all Ids
-
-
+    [[nodiscard]] auto size() const noexcept -> std::size_t;           // The number of existing Ids
+    [[nodiscard]] auto getAllIds() const -> IdList;                    // List all Ids
 
     InvertedIndex() = default;
 

@@ -36,6 +36,7 @@ auto main() -> int {
     auto listNameIds = index.search(SearchField::Name, "MINH");
     auto secondList = index.search(SearchField::Name, "nguyen minh");
     auto allFieldList = index.search(SearchField::All, "Minh 25 flu");
+    auto allListID = index.getAllIds();
 
     for (const auto& name_id : listNameIds) {
         cout << name_id << " ";
@@ -48,6 +49,11 @@ auto main() -> int {
     cout << '\n';
 
     for (const auto& patient_id : allFieldList) {
+        cout << patient_id << " ";
+    }
+    cout << '\n';
+
+    for (const auto& patient_id : allListID) {
         cout << patient_id << " ";
     }
     cout << '\n';

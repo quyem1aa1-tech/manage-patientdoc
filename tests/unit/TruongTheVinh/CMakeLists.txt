@@ -2,17 +2,12 @@
 # SMOKE TEST
 
 add_executable(test_vinh test_text_processor.cpp)
+target_link_libraries(test_vinh PRIVATE internal_core mod_truongthevinh warning_flags)
+target_include_directories(test_vinh PRIVATE ${CMAKE_SOURCE_DIR}/modules/TruongTheVinh)
 
-target_link_libraries(test_vinh 
-    PRIVATE
-    internal_core
-    mod_truongthevinh
-    warning_flags
-)
-
-target_include_directories(test_vinh PRIVATE
-    ${CMAKE_SOURCE_DIR}/modules/TruongTheVinh
-)
+add_executable(test_token_vinh module_tokens.cpp)
+target_link_libraries(test_token_vinh PRIVATE internal_core mod_truongthevinh warning_flags)
+target_include_directories(test_token_vinh PRIVATE ${CMAKE_SOURCE_DIR}/modules/TruongTheVinh)
 
 
 # USER TEST
@@ -33,6 +28,15 @@ PRIVATE
     warning_flags
 )
 
+add_executable(google_test_user googletest.cpp)
+target_link_libraries(google_test_user 
+PRIVATE
+    GTest::gtest_main
+    mod_truongthevinh
+    warning_flags
+)
+
+
 # IO TEST
 
 # INTEGRATION TEST
@@ -40,3 +44,5 @@ PRIVATE
 # E2E TEST
 
 
+include(GoogleTest)
+gtest_discover_tests(google_test_user)
