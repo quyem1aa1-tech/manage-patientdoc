@@ -8,11 +8,11 @@ namespace Autocorrect {
     /*
     Return better score, tie break with smaller ID
     */
-    bool TopKRanker::isBetter(const ScoredDoc& a, const ScoredDoc& b) {
-        if (a.score != b.score) {
-            return a.score > b.score;
+    bool TopKRanker::isBetter(const ScoredDoc& first_doc, const ScoredDoc& second_doc) {
+        if (first_doc.score != second_doc.score) {
+            return first_doc.score > second_doc.score;
         }
-        return a.doc_id < b.doc_id;
+        return first_doc.doc_id < second_doc.doc_id;
     }
 
     /*
@@ -30,8 +30,8 @@ namespace Autocorrect {
     2. Compare the current candidate > the top of the heap (the smallest score)
     3. Return the vector of top-k candidates
     */
-    std::vector<ScoredDoc> TopKRanker::selectTopK(const std::vector<CandidatePosting>& candidates, size_t k) const {
-        if (k == 0 || candidates.empty()) return {};
+    std::vector<ScoredDoc> TopKRanker::selectTopK(const std::vector<CandidatePosting>& candidates, size_t k_cands) const {
+        if (k_cands == 0 || candidates.empty()) return {};
 
         std::priority_queue<ScoredDoc, std::vector<ScoredDoc>, MinHeapComparator> min_heap;
 
@@ -42,7 +42,7 @@ namespace Autocorrect {
 
             ScoredDoc current{cand.doc_id, score, cand.fieldMask()};
 
-            if (min_heap.size() < k) {
+            if (min_heap.size() < k_cands) {
                 min_heap.push(current);
             } else if (isBetter(current, min_heap.top())) {
                 min_heap.pop();
@@ -51,16 +51,16 @@ namespace Autocorrect {
         }
 
         // Heap pops from worst to best -> reverse to get best to worst
-        std::vector<ScoredDoc> top_k;
-        top_k.reserve(min_heap.size());
+        std::vector<ScoredDoc> top_k_cands;
+        top_k_cands.reserve(min_heap.size());
 
         while (!min_heap.empty()) {
-            top_k.push_back(min_heap.top());
+            top_k_cands.push_back(min_heap.top());
             min_heap.pop();
         }
 
-        std::reverse(top_k.begin(), top_k.end());
+        std::reverse(top_k_cands.begin(), top_k_cands.end());
         
-        return top_k;
+        return top_k_cands;
     }
 }
