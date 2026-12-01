@@ -60,8 +60,8 @@ class TopKRanker {
         /*
         Setup weights for each field (name, diagnosis, notes) in the scoring formula
         */
-        TopKRanker(double w_name = 3.0, double w_diag = 2.0, double w_note = 1.0)
-            : w_name(w_name), w_diag(w_diag), w_note(w_note) {}
+        TopKRanker(double w_name_ = 3.0, double w_diag_ = 2.0, double w_note_ = 1.0)
+            : w_name(w_name_), w_diag(w_diag_), w_note(w_note_) {}
         
         /*
         Return a score using a formula

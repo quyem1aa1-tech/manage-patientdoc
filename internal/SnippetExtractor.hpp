@@ -35,14 +35,14 @@ class SnippetExtractor {
         /*
         Set display window [context_before, context_after] around the first match
         */
-        SnippetExtractor(size_t context_before = 30,
-                     size_t context_after = 45,
-                     std::string open_tag = "[",
-                     std::string close_tag = "]")
-        : context_before(context_before),
-          context_after(context_after),
-          open_tag(std::move(open_tag)),
-          close_tag(std::move(close_tag)) {}
+        SnippetExtractor(size_t context_before_ = 30,
+                     size_t context_after_ = 45,
+                     std::string open_tag_ = "[",
+                     std::string close_tag_ = "]")
+        : context_before(context_before_),
+          context_after(context_after_), 
+          open_tag(std::move(open_tag_)),
+          close_tag(std::move(close_tag_)) {}
         
         /*
         Create a snippet(higtlight) on a list of queries, required ScoredDoc.matched_fields for a given PatientDoc.

@@ -12,7 +12,7 @@ using namespace clinic;
 
 using Clock = std::chrono::steady_clock;
 
-auto main(int argc, char* argv[]) -> int {
+auto main() -> int {
     TermTrie trie;
 
     trie.insert("diabetes");
@@ -25,9 +25,10 @@ auto main(int argc, char* argv[]) -> int {
     InvertedIndex map;
 
     {
-        auto p1 = createPatient("IUP-000001-2026", "Minh", 10, "Diabetes", "Patient is really fat.");
-        auto p2 = createPatient("IUP-000002-2026", "Man", 4, "Cardiac", "Patient might be heartbroken.");
-        auto p3 = createPatient("IUP-000003-2026", "My", 16, "Neurodivergent", "Patient is a bit stupid.");
+        constexpr std::array ages = {10, 4, 16};
+        auto p1 = createPatient("IUP-000001-2026", "Minh", ages[0], "Diabetes", "Patient is really fat.");
+        auto p2 = createPatient("IUP-000002-2026", "Man", ages[1], "Cardiac", "Patient might be heartbroken.");
+        auto p3 = createPatient("IUP-000003-2026", "My", ages[2], "Neurodivergent", "Patient is a bit stupid.");
 
         if (p1.has_value()) map.addDoc(*p1);
         if (p2.has_value()) map.addDoc(*p2);
@@ -37,6 +38,10 @@ auto main(int argc, char* argv[]) -> int {
     auto t0 = Clock::now();
     auto tokens = IndexInspector::getFieldTokens(SearchField::Note, map);
     
+    for (const auto& token : tokens) {
+        std::cout << "Token: " << token << "\n";
+    }
+    
     auto t1 = Clock::now();
 
     for (const auto& token : tokens) {
@@ -45,14 +50,25 @@ auto main(int argc, char* argv[]) -> int {
     auto t2 = Clock::now();
 
     for (const auto& token : tokens) {
-        assert(trie.contains(token) && "Contains went wrong.");
+        assert(trie.contains(token) && "Contains() went wrong.");
     }
     auto t3 = Clock::now();
+
+    auto res = trie.findByPrefix("b");
+    auto t4 = Clock::now();
+
+    for (const auto& token : res) {
+        std::cout << "Token with prefix 'b': " << token << "\n";
+    }
 
     std::cout << "Time to get vector tokens: " << std::chrono::duration<double, std::milli>(t1 - t0).count() << " ms\n";
     std::cout << "Time to insert tokens: " << std::chrono::duration<double, std::milli>(t2 - t1).count() << " ms\n";
     std::cout << "Time to check tokens: " << std::chrono::duration<double, std::milli>(t3 - t2).count() << " ms\n";
+    std::cout << "Time to find by prefix: " << std::chrono::duration<double, std::milli>(t4 - t3).count() << " ms\n";
 
     std::cout << "All Trie tests passed!\n";
     return 0;
 }
+
+
+// make update && ./build/debug/test_trie_vinh
