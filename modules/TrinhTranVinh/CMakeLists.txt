@@ -3,6 +3,7 @@ add_library(mod_trinhtranvinh STATIC
     TopKRanker.cpp
     SnippetExtractor.cpp
     SortedVocab.cpp
+    StoredDoc.cpp
 )
 
 target_include_directories(mod_trinhtranvinh PRIVATE

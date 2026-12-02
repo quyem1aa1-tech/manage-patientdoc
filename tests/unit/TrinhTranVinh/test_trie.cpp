@@ -2,6 +2,7 @@
 #include "PatientDoc.hpp"
 #include "Trie.hpp"
 #include "IndexInspector.hpp"
+
 #include <cassert>
 #include <iostream>
 #include <chrono>
