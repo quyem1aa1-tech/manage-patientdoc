@@ -51,7 +51,7 @@ TEST_F(InvertedIndexTest, RejectsDuplicateId) {
     EXPECT_TRUE(index.search(SearchField::Name, "Truong The Vinh").empty());
     EXPECT_FALSE(index.search(SearchField::Name, "Nguyen Van A").empty());
 }
-
+// TEST LIST ID BY NAME
 TEST_F(InvertedIndexTest, SearchByNameCaseInsensitive) {
     constexpr int kPatientAge = 25;
     constexpr int anotherPatientAge = 30;
