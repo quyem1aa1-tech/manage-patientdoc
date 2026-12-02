@@ -27,6 +27,11 @@ auto main() -> int {
         if (p1.has_value()) assert(docs.addDoc(*p1));
         if (p2.has_value()) assert(docs.addDoc(*p2));
         if (p3.has_value()) assert(docs.addDoc(*p3));
+
+        for (int i = 0; i < 10000; i++) {
+            docs.deleteDoc("IUP-000002-2026");
+            docs.addDoc(*p2);
+        }
     }
 
     auto t1 = Clock::now();
