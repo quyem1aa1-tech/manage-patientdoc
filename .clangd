@@ -5,13 +5,15 @@
 # Compiler flags and build database settings
 CompileFlags:
   # Directory where compile_commands.json is located
-  CompilationDatabase: "build"
+  CompilationDatabase: "build/debug"
 
   # Add extra compiler flags for code analysis
   Add:
     - "-Wall"
     - "-Wextra"
     - "-Wpedantic"
+    - -Iinclude
+    - -std=c++20
 
 # Real-time diagnostic and linting settings
 Diagnostics:

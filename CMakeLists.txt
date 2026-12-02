@@ -12,6 +12,16 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 # ADD LIBRARY
 # ==============================================================================
 
+add_library(internal_core INTERFACE)
+target_include_directories(internal_core INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/internal
+)
+
+add_library(api_public INTERFACE)
+target_include_directories(api_public INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
 add_library(warning_flags INTERFACE)
 target_include_directories(warning_flags
                            INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -32,10 +42,12 @@ target_compile_options(
         /permissive-
         >)
 # ==============================================================================
-# ADD SUBDIRECTORY
+# ADD SUBDIRECTORIES
 # ==============================================================================
 
+enable_testing()
 add_subdirectory(tests)
+add_subdirectory(modules)
 
 # ==============================================================================
 # External Dependencies
