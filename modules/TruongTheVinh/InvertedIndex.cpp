@@ -254,13 +254,14 @@ InvertedIndex::findPatientTokensId(std::string_view patient_id) const -> const D
         return nullptr;
     }
 
-    std::string id_str{patient_id};
-
-    const auto result = forwardIndex_.find(id_str);
-    if(result == forwardIndex_.end())
+    if(!contains(patient_id))
     {
         return nullptr;
     }
+
+    std::string id_str{patient_id};
+
+    const auto result = forwardIndex_.find(id_str);
 
     return &result->second;
 }
