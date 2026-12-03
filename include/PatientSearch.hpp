@@ -22,13 +22,11 @@ struct RankedPatientResult {
     std::vector<FieldTagEntry> field_keys;
 };
 
-// API chinh cho user: tim kiem nhieu key cach nhau dau phay ',', cong don diem & xep hang
 [[nodiscard]] auto searchAndRankMultiComma(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     std::string_view raw_query) -> std::vector<RankedPatientResult>;
 
-// To mau ANSI cho cac token khop trong chuoi hien thi
 [[nodiscard]] auto highlightAnsiMulti(std::string_view text,
                                       const std::vector<std::string>& tokens,
                                       std::string_view ansi_start = "\033[1;33m",
