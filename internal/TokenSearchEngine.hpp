@@ -15,6 +15,13 @@
 
 namespace chungchitam {
 
+// [TICH HOP TRUONG THE VINH - indexing::SearchField]
+// Thu tu uu tien truong chuan theo enum: Name (0) -> Diagosis (1) -> Age (2) -> Note (3) -> All/khac (4)
+[[nodiscard]] auto localFieldRank(indexing::SearchField field) noexcept -> int;
+
+// Overload nhan ten truong dang chuoi (vd: FieldTagEntry::field) va quy doi sang indexing::SearchField
+[[nodiscard]] auto localFieldRank(std::string_view field) noexcept -> int;
+
 // [LOGIC GOC CHUNGCHITAM] Galloping Search tren mang key da sap xep tang dan; tra ve index hoac -1
 [[nodiscard]] auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
                                       std::string_view target) -> int;

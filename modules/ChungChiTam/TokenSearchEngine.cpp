@@ -2,9 +2,12 @@
 
 // [TICH HOP TRUONG THE VINH] IndexInspector::getFieldTokens lay danh sach token tu InvertedIndex
 #include <IndexInspector.hpp>
+// [TICH HOP TRUONG THE VINH] InvertedIndex & SearchField enum cho tim kiem theo tung truong
+#include <InvertedIndex.hpp>
 // [TICH HOP TRUONG THE VINH] processPatient tach & chuan hoa 4 truong cua benh nhan
 #include <TextProcessor.hpp>
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <unordered_set>
@@ -39,13 +42,32 @@ void dedupAndSort(std::vector<std::string>& items) {
     items.erase(std::unique(items.begin(), items.end()), items.end());
 }
 
-// [LOGIC GOC CHUNGCHITAM] Thu tu uu tien truong: name (0) -> diagnose (1) -> age (2) -> notes (3)
-auto localFieldRank(std::string_view field) noexcept -> int {
-    if (field == "name") return 0;
-    if (field == "diagnose") return 1;
-    if (field == "age") return 2;
-    if (field == "notes") return 3;
-    return 4;
+// [TICH HOP TRUONG THE VINH - indexing::SearchField]
+// Quy doi SearchField enum sang ten truong chuan cua chungchitam
+auto searchFieldToLabel(indexing::SearchField field) noexcept -> std::string_view {
+    switch (field) {
+        case indexing::SearchField::Name:
+            return "name";
+        case indexing::SearchField::Diagosis:
+            return "diagnose";
+        case indexing::SearchField::Age:
+            return "age";
+        case indexing::SearchField::Note:
+            return "notes";
+        case indexing::SearchField::All:
+            return "all";
+    }
+    return "all";
+}
+
+// [TICH HOP TRUONG THE VINH - indexing::SearchField]
+// Lay danh sach ID khop exact theo dung enum SearchField thong qua InvertedIndex::search
+auto collectIdsBySearchField(const indexing::InvertedIndex& index,
+                             indexing::SearchField field,
+                             std::string_view clean_target) -> indexing::IdList {
+    indexing::IdList ids = index.search(field, clean_target);
+    dedupAndSort(ids);
+    return ids;
 }
 
 void sortTagsInPlace(std::vector<FieldTagEntry>& tags) {
@@ -88,16 +110,20 @@ void extractPatientKeysAndTags(const clinic::Patient& patient,
     std::vector<FieldTagEntry> raw_tags;
     raw_tags.reserve(keys.size());
     for (const auto& tok : tokenized.name) {
-        raw_tags.push_back(FieldTagEntry{"name", tok});
+        raw_tags.push_back(
+            FieldTagEntry{std::string{searchFieldToLabel(indexing::SearchField::Name)}, tok});
     }
     for (const auto& tok : tokenized.diagnostic) {
-        raw_tags.push_back(FieldTagEntry{"diagnose", tok});
+        raw_tags.push_back(
+            FieldTagEntry{std::string{searchFieldToLabel(indexing::SearchField::Diagosis)}, tok});
     }
     for (const auto& tok : tokenized.age) {
-        raw_tags.push_back(FieldTagEntry{"age", tok});
+        raw_tags.push_back(
+            FieldTagEntry{std::string{searchFieldToLabel(indexing::SearchField::Age)}, tok});
     }
     for (const auto& tok : tokenized.note) {
-        raw_tags.push_back(FieldTagEntry{"notes", tok});
+        raw_tags.push_back(
+            FieldTagEntry{std::string{searchFieldToLabel(indexing::SearchField::Note)}, tok});
     }
 
     std::unordered_set<std::string> seen;
@@ -117,6 +143,39 @@ void extractPatientKeysAndTags(const clinic::Patient& patient,
 }
 
 } // namespace
+
+// [TICH HOP TRUONG THE VINH - indexing::SearchField]
+auto localFieldRank(indexing::SearchField field) noexcept -> int {
+    switch (field) {
+        case indexing::SearchField::Name:
+            return 0;
+        case indexing::SearchField::Diagosis:
+            return 1;
+        case indexing::SearchField::Age:
+            return 2;
+        case indexing::SearchField::Note:
+            return 3;
+        case indexing::SearchField::All:
+        default:
+            return 4;
+    }
+}
+
+auto localFieldRank(std::string_view field) noexcept -> int {
+    if (field == "name") {
+        return localFieldRank(indexing::SearchField::Name);
+    }
+    if (field == "diagnose" || field == "diagnosis") {
+        return localFieldRank(indexing::SearchField::Diagosis);
+    }
+    if (field == "age") {
+        return localFieldRank(indexing::SearchField::Age);
+    }
+    if (field == "notes" || field == "note") {
+        return localFieldRank(indexing::SearchField::Note);
+    }
+    return localFieldRank(indexing::SearchField::All);
+}
 
 // [LOGIC GOC CHUNGCHITAM] Galloping Search: nhay buoc mu 2 (1, 2, 4...) + Binary Search
 auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
@@ -218,15 +277,22 @@ auto searchAndRankSingleToken(
         return {};
     }
 
-    const std::vector<indexing::SearchField> fields = {
+    // [TICH HOP TRUONG THE VINH - indexing::SearchField]
+    // Duyet tung gia tri enum SearchField de lay ID khop qua collectIdsBySearchField -> unionSortedIds
+    constexpr std::array<indexing::SearchField, 4> kEnumFields = {
         indexing::SearchField::Name,
         indexing::SearchField::Diagosis,
         indexing::SearchField::Age,
-        indexing::SearchField::Note};
+        indexing::SearchField::Note,
+    };
 
     indexing::IdList candidate_ids;
     if (is_exact) {
-        candidate_ids = unionAcrossFields(index, fields, clean_target);
+        for (indexing::SearchField sf : kEnumFields) {
+            const indexing::IdList field_ids =
+                collectIdsBySearchField(index, sf, clean_target);
+            candidate_ids = unionSortedIds(candidate_ids, field_ids);
+        }
     } else {
         for (const auto& [pid, patient] : patients_by_id) {
             (void)patient;
