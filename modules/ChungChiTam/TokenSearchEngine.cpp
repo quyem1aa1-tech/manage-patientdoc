@@ -170,7 +170,7 @@ auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string> {
     dedupAndSort(tokens);
     return tokens;
 }
-
+// nhớ lấy hàm của trấn vinh 
 auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -313,6 +313,7 @@ auto searchAndRankMultiComma(
     return ranked;
 }
 
+// dùng để tô màu 
 auto highlightAnsiMulti(std::string_view text,
                         const std::vector<std::string>& tokens,
                         std::string_view ansi_start,
