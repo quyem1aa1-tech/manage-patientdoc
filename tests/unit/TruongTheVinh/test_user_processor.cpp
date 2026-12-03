@@ -1,4 +1,4 @@
-#include <InvertedIndex.hpp>
+#include <IndexInspector.hpp>
 #include <PatientDoc.hpp>
 #include <iostream>
 

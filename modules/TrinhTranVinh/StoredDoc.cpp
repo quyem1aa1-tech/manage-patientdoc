@@ -1,5 +1,4 @@
 #include "StoredDoc.hpp"
-
 #include "Trie.hpp"
 #include "InvertedIndex.hpp"
 #include "IndexInspector.hpp"

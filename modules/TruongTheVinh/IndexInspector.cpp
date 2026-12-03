@@ -1,6 +1,4 @@
 #include <IndexInspector.hpp>
-#include <string>
-#include <vector>
 
 namespace indexing {
 
