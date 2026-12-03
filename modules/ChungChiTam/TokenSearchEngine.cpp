@@ -1,9 +1,12 @@
 #include "TokenSearchEngine.hpp"
 
+// [TICH HOP TRUONG THE VINH] IndexInspector::getFieldTokens lay danh sach token tu InvertedIndex
 #include <IndexInspector.hpp>
+// [TICH HOP TRUONG THE VINH] processPatient tach & chuan hoa 4 truong cua benh nhan
 #include <TextProcessor.hpp>
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <unordered_set>
 #include <utility>
 
@@ -36,7 +39,8 @@ void dedupAndSort(std::vector<std::string>& items) {
     items.erase(std::unique(items.begin(), items.end()), items.end());
 }
 
-int localFieldRank(std::string_view field) noexcept {
+// [LOGIC GOC CHUNGCHITAM] Thu tu uu tien truong: name (0) -> diagnose (1) -> age (2) -> notes (3)
+auto localFieldRank(std::string_view field) noexcept -> int {
     if (field == "name") return 0;
     if (field == "diagnose") return 1;
     if (field == "age") return 2;
@@ -66,6 +70,7 @@ void sortRankedResults(std::vector<RankedPatientResult>& items) {
               });
 }
 
+// Goi indexing::processPatient(patient) [Truong The Vinh], tao p_keys & p_tags (sortTagsInPlace)
 void extractPatientKeysAndTags(const clinic::Patient& patient,
                                std::vector<std::string>& out_sorted_keys,
                                std::vector<FieldTagEntry>& out_ordered_tags) {
@@ -113,6 +118,7 @@ void extractPatientKeysAndTags(const clinic::Patient& patient,
 
 } // namespace
 
+// [LOGIC GOC CHUNGCHITAM] Galloping Search: nhay buoc mu 2 (1, 2, 4...) + Binary Search
 auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
                         std::string_view target) -> int {
     const int n = static_cast<int>(sorted_keys.size());
@@ -126,7 +132,6 @@ auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
     }
 
     long long bound = 1;
-    // chạy exponential search để tìm khoảng chứa target
     while (bound < n && sorted_keys[static_cast<std::size_t>(bound)] < normalized_target) {
         bound *= 2;
     }
@@ -149,6 +154,7 @@ auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
     return -1;
 }
 
+// [LOGIC GOC CHUNGCHITAM] Tach chuoi theo dau ',', trim, lower, dedup & sort
 auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string> {
     std::vector<std::string> tokens;
     std::size_t pos = 0;
@@ -171,7 +177,21 @@ auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string> {
     dedupAndSort(tokens);
     return tokens;
 }
-// nhớ lấy hàm của trấn vinh 
+
+// [TICH HOP MODUL TRINH TRAN VINH - Autocorrect::TermTrie::findByPrefix]
+auto collectPrefixSuggestions(
+    Autocorrect::TermTrie& trie,
+    const std::vector<std::string>& tokens)
+    -> std::vector<std::pair<std::string, std::vector<std::string>>> {
+    std::vector<std::pair<std::string, std::vector<std::string>>> out;
+    out.reserve(tokens.size());
+    for (const auto& tok : tokens) {
+        out.emplace_back(tok, trie.findByPrefix(tok));
+    }
+    return out;
+}
+
+// Tim & xep hang 1 token: Galloping exact -> unionAcrossFields [IdUnion + InvertedIndex] hoac fallback substring
 auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -250,6 +270,7 @@ auto searchAndRankSingleToken(
     return results;
 }
 
+// Tim & xep hang nhieu tu khoa cach nhau dau phay ',', dung IndexInspector::getFieldTokens [Truong The Vinh]
 auto searchAndRankMultiComma(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -314,7 +335,50 @@ auto searchAndRankMultiComma(
     return ranked;
 }
 
-// dùng để tô màu 
+// [TICH HOP MODUL TRINH TRAN VINH - Autocorrect::CandidatePosting]
+auto buildCandidatePostings(
+    const std::vector<RankedPatientResult>& ranked)
+    -> std::vector<Autocorrect::CandidatePosting> {
+    std::vector<Autocorrect::CandidatePosting> out;
+    out.reserve(ranked.size());
+
+    for (const auto& item : ranked) {
+        uint16_t name_tf = 0;
+        uint16_t diag_tf = 0;
+        uint16_t note_tf = 0;
+
+        for (const auto& tag : item.field_keys) {
+            if (tag.field == "name") {
+                ++name_tf;
+            } else if (tag.field == "diagnose") {
+                ++diag_tf;
+            } else if (tag.field == "notes") {
+                ++note_tf;
+            }
+        }
+
+        out.push_back(Autocorrect::CandidatePosting{
+            item.patient_id, name_tf, diag_tf, note_tf});
+    }
+
+    return out;
+}
+
+// [TICH HOP MODUL TRINH TRAN VINH - module::SyncStorage + Autocorrect::TopKRanker]
+auto searchAndRankWithSyncStorage(
+    module::SyncStorage& storage,
+    const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
+    std::string_view raw_query,
+    std::size_t top_k) -> std::vector<Autocorrect::ScoredDoc> {
+    const std::vector<RankedPatientResult> ranked =
+        searchAndRankMultiComma(storage.getIndexing(), patients_by_id, raw_query);
+    const std::vector<Autocorrect::CandidatePosting> postings =
+        buildCandidatePostings(ranked);
+    const Autocorrect::TopKRanker ranker;
+    return ranker.selectTopK(postings, top_k);
+}
+
+// [LOGIC GOC CHUNGCHITAM] To mau ANSI cho cac ky tu khop tren chuoi van ban
 auto highlightAnsiMulti(std::string_view text,
                         const std::vector<std::string>& tokens,
                         std::string_view ansi_start,

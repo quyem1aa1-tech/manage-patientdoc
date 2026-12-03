@@ -4,21 +4,32 @@
 #include <InvertedIndex.hpp>
 #include <PatientDoc.hpp>
 #include <PatientSearch.hpp>
+// [TICH HOP MODUL TRINH TRAN VINH - Trie]
+// Dung Autocorrect::TermTrie de lay goi y tien to cho tung token sau khi splitCommaQueries
+#include <Trie.hpp>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace chungchitam {
 
-// Galloping Search tren danh sach key da sap xep tang dan; tra ve index hoac -1
+// [LOGIC GOC CHUNGCHITAM] Galloping Search tren mang key da sap xep tang dan; tra ve index hoac -1
 [[nodiscard]] auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
                                       std::string_view target) -> int;
 
-// Tach chuoi cach nhau dau phay ',', cat khoang trang dau/cuoi, bo token rong & loai trung
+// [LOGIC GOC CHUNGCHITAM] Tach chuoi dau phay ',', trim, lower, dedup & sort
 [[nodiscard]] auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string>;
 
-// Tim kiem & xep hang cho 1 token don le (Galloping Search exact -> fallback substring)
+// [TICH HOP MODUL TRINH TRAN VINH - TermTrie::findByPrefix]
+// Tra ve cap (token, danh_sach_goi_y_tien_to) cho tung token
+[[nodiscard]] auto collectPrefixSuggestions(
+    Autocorrect::TermTrie& trie,
+    const std::vector<std::string>& tokens)
+    -> std::vector<std::pair<std::string, std::vector<std::string>>>;
+
+// [LOGIC GOC CHUNGCHITAM] Tim & xep hang 1 token (Galloping exact -> fallback substring + unionAcrossFields)
 [[nodiscard]] auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
