@@ -126,6 +126,7 @@ auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
     }
 
     long long bound = 1;
+    // chạy exponential search để tìm khoảng chứa target
     while (bound < n && sorted_keys[static_cast<std::size_t>(bound)] < normalized_target) {
         bound *= 2;
     }
