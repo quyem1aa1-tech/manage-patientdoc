@@ -58,6 +58,9 @@ public:
     [[nodiscard]] auto size() const noexcept -> std::size_t;           // The number of existing Ids
     [[nodiscard]] auto getAllIds() const -> IdList;                    // List all Ids
 
+    [[nodiscard]] auto findPatientTokensId(std::string_view patient_id) const
+        -> const DocTokens*; // find patient's tokens
+
     InvertedIndex() = default;
 
     // avoid copy constructor
