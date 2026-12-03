@@ -1,9 +1,9 @@
 #include <InvertedIndex.hpp>
 #include <PatientDoc.hpp>
 #include <TextProcessor.hpp>
-#include <cctype>
 #include <algorithm>
 #include <array>
+#include <cctype>
 
 namespace indexing {
 
@@ -128,9 +128,8 @@ auto InvertedIndex::searchAll(const TokenList& in_tokens) const -> IdList {
         return {};
     }
 
-    const std::array<const FieldIndex*, 4> allIndexes = {
-        &nameIndex_, &ageIndex_, &diagnosisIndex_, &noteIndex_
-    };
+    const std::array<const FieldIndex*, 4> allIndexes = {&nameIndex_, &ageIndex_, &diagnosisIndex_,
+                                                         &noteIndex_};
 
     // Helper lambda: collect all IDs matching a single token across all 4 fields (OR)
     auto collectIdsAcrossFields = [&allIndexes](const std::string& in_token) -> IdSet {
@@ -249,4 +248,21 @@ auto InvertedIndex::searchAll(const TokenList& in_tokens) const -> IdList {
     return candidate;
 }
 
+[[nodiscard]] auto
+InvertedIndex::findPatientTokensId(std::string_view patient_id) const -> const DocTokens* {
+    if (!clinic::isValidPatientId(patient_id)) {
+        return nullptr;
+    }
+
+    if(!contains(patient_id))
+    {
+        return nullptr;
+    }
+
+    std::string id_str{patient_id};
+
+    const auto result = forwardIndex_.find(id_str);
+
+    return &result->second;
+}
 } // namespace indexing
