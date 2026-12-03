@@ -71,7 +71,7 @@ class TopKRanker {
         /*
         Select the top-k documents, required CandidatePosting list; return a sorted list of ScoredDoc
         */
-        std::vector<ScoredDoc> selectTopK(const std::vector<CandidatePosting>& candidates, size_t k) const;
+        std::vector<ScoredDoc> selectTopK(const std::vector<CandidatePosting>& candidates, size_t k_cands) const;
     
 };
 

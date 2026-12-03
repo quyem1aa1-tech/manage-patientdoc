@@ -1,22 +1,28 @@
-#include "StoredDoc.hpp"
+#include "SyncStorage.hpp"
 #include "Trie.hpp"
 #include "InvertedIndex.hpp"
-#include "IndexInspector.hpp"
 
 namespace module {
 
     /*
     Get all tokens of a patient
     */
-    auto StoredDoc::getTokens() -> std::vector<std::string> {
+    auto SyncStorage::getTokens(const std::string& patient_id) -> std::vector<std::string> {
         std::vector<std::string> res;
 
-        for (auto field : {indexing::SearchField::Name,
-                   indexing::SearchField::Diagosis,
-                   indexing::SearchField::Note}) {
-            for (const auto& token : indexing::IndexInspector::getFieldTokens(field, token_indexing)) {
-                res.push_back(token);
-            }
+        const auto* tokens = token_indexing.findPatientTokensId(patient_id);
+        if (tokens == nullptr) {
+            return res; // Return empty vector if patient not found
+        }
+
+        for (const auto& token : tokens->nameTokens) {
+            res.push_back(token);
+        }
+        for (const auto& token : tokens->diagnosisTokens) {
+            res.push_back(token);
+        }
+        for (const auto& token : tokens->noteTokens) {
+            res.push_back(token);
         }
 
         return res;
@@ -25,15 +31,12 @@ namespace module {
     /*
     Add a patient document to the storage
     */
-    auto StoredDoc::addDoc(const clinic::Patient& patient) -> bool {
+    auto SyncStorage::addDoc(const clinic::Patient& patient) -> bool {
         if (!token_indexing.addDoc(patient)) { return false; }
 
-        for (auto field : {indexing::SearchField::Name,
-                   indexing::SearchField::Diagosis,
-                   indexing::SearchField::Note}) {
-            for (const auto& token : indexing::IndexInspector::getFieldTokens(field, token_indexing)) {
-                prefix_tree.insert(token);
-            }
+        const auto& tokens = getTokens(patient.id);
+        for (const auto& token : tokens) {
+            prefix_tree.insert(token);
         }
 
         return true;
@@ -42,7 +45,7 @@ namespace module {
     /*
     Add multiple patient documents to the storage
     */
-    auto StoredDoc::addDoc(const std::vector<clinic::Patient>& patients) -> bool {
+    auto SyncStorage::addDoc(const std::vector<clinic::Patient>& patients) -> bool {
         bool success = true;
         for (const auto& p : patients) {
             success &= addDoc(p);
@@ -54,17 +57,14 @@ namespace module {
     /*
     Update a patient document in the storage
     */
-    auto StoredDoc::updateDoc(const clinic::Patient& patient) -> bool {
-        const auto& old_tokens = getTokens();
+    auto SyncStorage::updateDoc(const clinic::Patient& patient) -> bool {
+        const auto& old_tokens = getTokens(patient.id);
         if (!token_indexing.updateDoc(patient)) { return false; }
+        const auto& new_tokens = getTokens(patient.id);
 
         // Insert new tokens into the prefix tree
-        for (auto field : {indexing::SearchField::Name,
-                   indexing::SearchField::Diagosis,
-                   indexing::SearchField::Note}) {
-            for (const auto& token : indexing::IndexInspector::getFieldTokens(field, token_indexing)) {
-                prefix_tree.insert(token);
-            }
+        for (const auto& token : new_tokens) {
+            prefix_tree.insert(token);
         }
 
         // Prune globally dead tokens from the prefix tree
@@ -85,7 +85,7 @@ namespace module {
     /*
     Update multiple patient documents in the storage
     */
-    auto StoredDoc::updateDoc(const std::vector<clinic::Patient>& patients) -> bool {
+    auto SyncStorage::updateDoc(const std::vector<clinic::Patient>& patients) -> bool {
         bool success = true;
         for (const auto& p : patients) {
             success &= updateDoc(p);
@@ -97,8 +97,8 @@ namespace module {
     /*
     Delete a patient document from the storage
     */
-    auto StoredDoc::deleteDoc(const std::string& patient_id) -> bool {
-        const auto& old_tokens = getTokens();
+    auto SyncStorage::deleteDoc(const std::string& patient_id) -> bool {
+        const auto& old_tokens = getTokens(patient_id);
         if (!token_indexing.deleteDoc(patient_id)) { return false; }
 
         // Prune globally dead tokens from the prefix tree
@@ -114,6 +114,18 @@ namespace module {
         }
 
         return true;
+    }
+
+    /*
+    Delete multiple patient documents from the storage
+    */
+    auto SyncStorage::deleteDoc(const std::vector<std::string>& patient_ids) -> bool {
+        bool success = true;
+        for (const auto& id : patient_ids) {
+            success &= deleteDoc(id);
+        }
+
+        return success;
     }
 }
 

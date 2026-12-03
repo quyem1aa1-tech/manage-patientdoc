@@ -6,19 +6,19 @@
 
 namespace module {
 
-class StoredDoc {
+class SyncStorage {
     private:
         Autocorrect::TermTrie prefix_tree;
         indexing::InvertedIndex token_indexing;
 
-        auto getTokens() -> std::vector<std::string>;
+        auto getTokens(const std::string& patient_id) -> std::vector<std::string>;
 
     public:
         auto addDoc(const clinic::Patient& patient) -> bool;
         auto addDoc(const std::vector<clinic::Patient>& patients) -> bool;
 
         auto updateDoc(const clinic::Patient& patient) -> bool;
-        auto updateDoc(const std::vector<clinic::Patient>& patient) -> bool;
+        auto updateDoc(const std::vector<clinic::Patient>& patients) -> bool;
 
         auto deleteDoc(const std::string& patient_id) -> bool;
         auto deleteDoc(const std::vector<std::string>& patient_ids) -> bool;
