@@ -24,7 +24,8 @@ using namespace chungchitam;
 using namespace clinic;
 using namespace indexing;
 using Clock = std::chrono::steady_clock;
-
+//make update
+//./build/debug/test_search_tam
 namespace {
 
 auto formatFieldTagsAnsi(const RankedPatientResult& item,
