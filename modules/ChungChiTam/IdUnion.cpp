@@ -1,6 +1,6 @@
 #include "IdUnion.hpp"
 
-// [TICH HOP TRUONG THE VINH] processPatient dung de tach token 4 truong cua clinic::Patient
+// [TRUONG THE VINH INTEGRATION] processPatient tokenizes the 4 fields of a clinic::Patient
 #include <TextProcessor.hpp>
 #include <algorithm>
 #include <unordered_set>
@@ -16,7 +16,7 @@ void dedupAndSort(std::vector<std::string>& items) {
 
 } // namespace
 
-// Hop 2 danh sach ID da sort tang dan bang 2 con tro (idx_a, idx_b)
+// Merge two ascending sorted ID lists using two pointers (idx_a, idx_b)
 auto unionSortedIds(const indexing::IdList& first_ids,
                     const indexing::IdList& second_ids) -> indexing::IdList {
     indexing::IdList merged;
@@ -51,7 +51,7 @@ auto unionSortedIds(const indexing::IdList& first_ids,
     return merged;
 }
 
-// Goi index.search(field, query) [Truong The Vinh] roi gop ID bang unionSortedIds
+// Call index.search(field, query) [Truong The Vinh] and union IDs via unionSortedIds
 auto unionAcrossFields(const indexing::InvertedIndex& index,
                      const std::vector<indexing::SearchField>& fields,
                      std::string_view query) -> indexing::IdList {
@@ -64,7 +64,7 @@ auto unionAcrossFields(const indexing::InvertedIndex& index,
     return combined;
 }
 
-// Thu tu uu tien truong: name (0) -> diagnose (1) -> age (2) -> notes (3)
+// Field priority order: name (0) -> diagnose (1) -> age (2) -> notes (3)
 auto fieldPriorityRank(std::string_view field) noexcept -> int {
     if (field == "name") return 0;
     if (field == "diagnose") return 1;
@@ -85,7 +85,7 @@ void orderFieldTagsByPriority(std::vector<FieldTagEntry>& tags) {
                      });
 }
 
-// Goi indexing::processPatient(patient) [Truong The Vinh], loc trung (field, key) va sort theo uu tien truong
+// Call indexing::processPatient(patient) [Truong The Vinh], deduplicate (field, key) pairs, and sort by field priority
 auto buildPatientFieldTags(const clinic::Patient& patient) -> std::vector<FieldTagEntry> {
     auto tokenized = indexing::processPatient(patient);
     std::vector<FieldTagEntry> raw_tags;
@@ -117,7 +117,7 @@ auto buildPatientFieldTags(const clinic::Patient& patient) -> std::vector<FieldT
     return unique_tags;
 }
 
-// Goi indexing::processPatient(patient) [Truong The Vinh] va tra ve mang token da dedup & sort
+// Call indexing::processPatient(patient) [Truong The Vinh] and return deduplicated, sorted tokens
 auto buildPatientSortedTokens(const clinic::Patient& patient) -> std::vector<std::string> {
     auto tokenized = indexing::processPatient(patient);
     std::vector<std::string> tokens;

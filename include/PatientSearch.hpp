@@ -2,8 +2,8 @@
 
 #include <InvertedIndex.hpp>
 #include <PatientDoc.hpp>
-// [TICH HOP MODUL TRINH TRAN VINH - SyncStorage & TopKRanker]
-// Su dung SyncStorage (kho du lieu dong bo index + trie) va TopKRanker (ScoredDoc, CandidatePosting)
+// [TRINH TRAN VINH MODULE INTEGRATION - SyncStorage & TopKRanker]
+// Use SyncStorage (synchronized store for index + trie) and TopKRanker (ScoredDoc, CandidatePosting)
 #include <SyncStorage.hpp>
 #include <TopKRanker.hpp>
 #include <cstddef>
@@ -27,27 +27,27 @@ struct RankedPatientResult {
     std::vector<FieldTagEntry> field_keys;
 };
 
-// [LOGIC GOC CHUNGCHITAM] Tim kiem & xep hang da token tren InvertedIndex thuan
+// [CHUNGCHITAM CORE LOGIC] Multi-token search and ranking over plain InvertedIndex
 [[nodiscard]] auto searchAndRankMultiComma(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     std::string_view raw_query) -> std::vector<RankedPatientResult>;
 
-// [TICH HOP MODUL TRINH TRAN VINH - TopKRanker]
-// Chuyen RankedPatientResult thanh CandidatePosting (name_tf, diag_tf, note_tf)
+// [TRINH TRAN VINH MODULE INTEGRATION - TopKRanker]
+// Convert RankedPatientResult into CandidatePosting (name_tf, diag_tf, note_tf)
 [[nodiscard]] auto buildCandidatePostings(
     const std::vector<RankedPatientResult>& ranked)
     -> std::vector<Autocorrect::CandidatePosting>;
 
-// [TICH HOP MODUL TRINH TRAN VINH - SyncStorage + TopKRanker]
-// Lay index tu SyncStorage -> searchAndRankMultiComma -> buildCandidatePostings -> TopKRanker::selectTopK
+// [TRINH TRAN VINH MODULE INTEGRATION - SyncStorage + TopKRanker]
+// Pull index from SyncStorage -> searchAndRankMultiComma -> buildCandidatePostings -> TopKRanker::selectTopK
 [[nodiscard]] auto searchAndRankWithSyncStorage(
     module::SyncStorage& storage,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     std::string_view raw_query,
     std::size_t top_k = 10) -> std::vector<Autocorrect::ScoredDoc>;
 
-// [LOGIC GOC CHUNGCHITAM] To mau ANSI cho cac token khop tren chuoi van ban
+// [CHUNGCHITAM CORE LOGIC] Highlight matched tokens on a text string using ANSI escape codes
 [[nodiscard]] auto highlightAnsiMulti(std::string_view text,
                                       const std::vector<std::string>& tokens,
                                       std::string_view ansi_start = "\033[1;33m",

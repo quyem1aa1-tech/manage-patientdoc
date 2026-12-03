@@ -1,10 +1,10 @@
 #include "TokenSearchEngine.hpp"
 
-// [TICH HOP TRUONG THE VINH] IndexInspector::getFieldTokens lay danh sach token tu InvertedIndex
+// [TRUONG THE VINH INTEGRATION] IndexInspector::getFieldTokens retrieves token lists from InvertedIndex
 #include <IndexInspector.hpp>
-// [TICH HOP TRUONG THE VINH] InvertedIndex & SearchField enum cho tim kiem theo tung truong
+// [TRUONG THE VINH INTEGRATION] InvertedIndex & SearchField enum for field-level lookup
 #include <InvertedIndex.hpp>
-// [TICH HOP TRUONG THE VINH] processPatient tach & chuan hoa 4 truong cua benh nhan
+// [TRUONG THE VINH INTEGRATION] processPatient tokenizes and normalizes 4 patient fields
 #include <TextProcessor.hpp>
 #include <algorithm>
 #include <array>
@@ -42,8 +42,17 @@ void dedupAndSort(std::vector<std::string>& items) {
     items.erase(std::unique(items.begin(), items.end()), items.end());
 }
 
-// [TICH HOP TRUONG THE VINH - indexing::SearchField]
-// Quy doi SearchField enum sang ten truong chuan cua chungchitam
+// [CHUNGCHITAM CORE LOGIC] Field priority order: name (0) -> diagnose (1) -> age (2) -> notes (3)
+auto localFieldRank(std::string_view field) noexcept -> int {
+    if (field == "name") return 0;
+    if (field == "diagnose") return 1;
+    if (field == "age") return 2;
+    if (field == "notes") return 3;
+    return 4;
+}
+
+// [TRUONG THE VINH INTEGRATION - indexing::SearchField]
+// Map SearchField enum values to standard chungchitam field labels
 auto searchFieldToLabel(indexing::SearchField field) noexcept -> std::string_view {
     switch (field) {
         case indexing::SearchField::Name:
@@ -60,8 +69,8 @@ auto searchFieldToLabel(indexing::SearchField field) noexcept -> std::string_vie
     return "all";
 }
 
-// [TICH HOP TRUONG THE VINH - indexing::SearchField]
-// Lay danh sach ID khop exact theo dung enum SearchField thong qua InvertedIndex::search
+// [TRUONG THE VINH INTEGRATION - indexing::SearchField]
+// Collect matching IDs for a given SearchField enum via InvertedIndex::search
 auto collectIdsBySearchField(const indexing::InvertedIndex& index,
                              indexing::SearchField field,
                              std::string_view clean_target) -> indexing::IdList {
@@ -92,7 +101,7 @@ void sortRankedResults(std::vector<RankedPatientResult>& items) {
               });
 }
 
-// Goi indexing::processPatient(patient) [Truong The Vinh], tao p_keys & p_tags (sortTagsInPlace)
+// Call indexing::processPatient(patient) [Truong The Vinh], build p_keys & p_tags (sortTagsInPlace)
 void extractPatientKeysAndTags(const clinic::Patient& patient,
                                std::vector<std::string>& out_sorted_keys,
                                std::vector<FieldTagEntry>& out_ordered_tags) {
@@ -144,7 +153,7 @@ void extractPatientKeysAndTags(const clinic::Patient& patient,
 
 } // namespace
 
-// [TICH HOP TRUONG THE VINH - indexing::SearchField]
+// [TRUONG THE VINH INTEGRATION - indexing::SearchField]
 auto localFieldRank(indexing::SearchField field) noexcept -> int {
     switch (field) {
         case indexing::SearchField::Name:
@@ -177,7 +186,7 @@ auto localFieldRank(std::string_view field) noexcept -> int {
     return localFieldRank(indexing::SearchField::All);
 }
 
-// [LOGIC GOC CHUNGCHITAM] Galloping Search: nhay buoc mu 2 (1, 2, 4...) + Binary Search
+// [CHUNGCHITAM CORE LOGIC] Galloping Search: exponential bounds (1, 2, 4...) + Binary Search
 auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
                         std::string_view target) -> int {
     const int n = static_cast<int>(sorted_keys.size());
@@ -213,7 +222,7 @@ auto gallopingSearchKey(const std::vector<std::string>& sorted_keys,
     return -1;
 }
 
-// [LOGIC GOC CHUNGCHITAM] Tach chuoi theo dau ',', trim, lower, dedup & sort
+// [CHUNGCHITAM CORE LOGIC] Split comma-separated query, trim, lowercase, deduplicate, and sort
 auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string> {
     std::vector<std::string> tokens;
     std::size_t pos = 0;
@@ -237,7 +246,7 @@ auto splitCommaQueries(std::string_view raw_query) -> std::vector<std::string> {
     return tokens;
 }
 
-// [TICH HOP MODUL TRINH TRAN VINH - Autocorrect::TermTrie::findByPrefix]
+// [TRINH TRAN VINH MODULE INTEGRATION - Autocorrect::TermTrie::findByPrefix]
 auto collectPrefixSuggestions(
     Autocorrect::TermTrie& trie,
     const std::vector<std::string>& tokens)
@@ -250,7 +259,7 @@ auto collectPrefixSuggestions(
     return out;
 }
 
-// Tim & xep hang 1 token: Galloping exact -> unionAcrossFields [IdUnion + InvertedIndex] hoac fallback substring
+// Search and rank a single token: Galloping exact -> unionAcrossFields [IdUnion + InvertedIndex] or substring fallback
 auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -277,8 +286,8 @@ auto searchAndRankSingleToken(
         return {};
     }
 
-    // [TICH HOP TRUONG THE VINH - indexing::SearchField]
-    // Duyet tung gia tri enum SearchField de lay ID khop qua collectIdsBySearchField -> unionSortedIds
+    // [TRUONG THE VINH INTEGRATION - indexing::SearchField]
+    // Iterate over SearchField enum values to gather matching IDs via collectIdsBySearchField -> unionSortedIds
     constexpr std::array<indexing::SearchField, 4> kEnumFields = {
         indexing::SearchField::Name,
         indexing::SearchField::Diagosis,
@@ -336,7 +345,7 @@ auto searchAndRankSingleToken(
     return results;
 }
 
-// Tim & xep hang nhieu tu khoa cach nhau dau phay ',', dung IndexInspector::getFieldTokens [Truong The Vinh]
+// Search and rank comma-separated tokens using IndexInspector::getFieldTokens [Truong The Vinh]
 auto searchAndRankMultiComma(
     const indexing::InvertedIndex& index,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -401,7 +410,7 @@ auto searchAndRankMultiComma(
     return ranked;
 }
 
-// [TICH HOP MODUL TRINH TRAN VINH - Autocorrect::CandidatePosting]
+// [TRINH TRAN VINH MODULE INTEGRATION - Autocorrect::CandidatePosting]
 auto buildCandidatePostings(
     const std::vector<RankedPatientResult>& ranked)
     -> std::vector<Autocorrect::CandidatePosting> {
@@ -430,7 +439,7 @@ auto buildCandidatePostings(
     return out;
 }
 
-// [TICH HOP MODUL TRINH TRAN VINH - module::SyncStorage + Autocorrect::TopKRanker]
+// [TRINH TRAN VINH MODULE INTEGRATION - module::SyncStorage + Autocorrect::TopKRanker]
 auto searchAndRankWithSyncStorage(
     module::SyncStorage& storage,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
@@ -444,7 +453,7 @@ auto searchAndRankWithSyncStorage(
     return ranker.selectTopK(postings, top_k);
 }
 
-// [LOGIC GOC CHUNGCHITAM] To mau ANSI cho cac ky tu khop tren chuoi van ban
+// [CHUNGCHITAM CORE LOGIC] Highlight matched substrings in text using ANSI escape sequences
 auto highlightAnsiMulti(std::string_view text,
                         const std::vector<std::string>& tokens,
                         std::string_view ansi_start,
