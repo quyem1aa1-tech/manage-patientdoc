@@ -1,24 +1,4 @@
-#include <IdUnion.hpp>
-#include <IndexInspector.hpp>
-#include <InvertedIndex.hpp>
-#include <PatientDoc.hpp>
-#include <PatientSearch.hpp>
-#include <SnippetExtractor.hpp>
-#include <SyncStorage.hpp>
-#include <TextProcessor.hpp>
-#include <TokenSearchEngine.hpp>
-#include <TopKRanker.hpp>
-
-#include <algorithm>
-#include <cassert>
-#include <chrono>
-#include <cstdint>
-#include <iomanip>
-#include <iostream>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <vector>
+#include"libtam.hpp"
 
 using namespace chungchitam;
 using namespace clinic;
