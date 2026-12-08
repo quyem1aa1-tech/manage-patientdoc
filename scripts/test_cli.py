@@ -1,7 +1,9 @@
 import ctypes
 from pathlib import Path
 import sys
+import termios
 import time
+import tty
 
 
 FIRST_NAMES = ["Nguyen", "Tran", "Le", "Pham", "Hoang", "Huynh", "Phan", "Vu", "Vo", "Dang"]
@@ -26,16 +28,70 @@ NOTES = [
     "dung thuoc dung lieu chi dinh",
 ]
 
+CTRL_Q = "\x11"
+
 
 class CancelAction(Exception):
-    """Raised when user enters 'q' or ':q' to cancel current sub-step and return to menu."""
+    """Raised when user presses Ctrl+Q to cancel and return to the menu."""
+
+
+def read_line_ctrl_q(prompt: str) -> str:
+    """Read input line while allowing instant cancellation via Ctrl+Q without pressing Enter."""
+    sys.stdout.write(prompt)
+    sys.stdout.flush()
+
+    if not sys.stdin.isatty():
+        val = input().strip()
+        if CTRL_Q in val:
+            raise CancelAction()
+        return val
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    buf: list[str] = []
+
+    try:
+        new_settings = termios.tcgetattr(fd)
+        new_settings[0] = new_settings[0] & ~termios.IXON
+        new_settings[3] = new_settings[3] & ~termios.ICANON & ~termios.ECHO
+        termios.tcsetattr(fd, termios.TCSADRAIN, new_settings)
+        tty.setcbreak(fd)
+
+        while True:
+            ch = sys.stdin.read(1)
+            if not ch:
+                continue
+            if ch == CTRL_Q:
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                raise CancelAction()
+            if ch in ("\r", "\n"):
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                return "".join(buf).strip()
+            if ch in ("\x7f", "\b"):
+                if buf:
+                    buf.pop()
+                    sys.stdout.write("\b \b")
+                    sys.stdout.flush()
+            elif ch == "\x03":
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                raise KeyboardInterrupt()
+            elif ch >= " ":
+                buf.append(ch)
+                sys.stdout.write(ch)
+                sys.stdout.flush()
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+
+def wait_enter(message: str = "Press Enter to continue (Ctrl+Q to menu)...") -> None:
+    read_line_ctrl_q(f"\n[{message}] ")
 
 
 def prompt_or_cancel(label: str) -> str:
-    val = input(f" > {label} (enter 'q' to return to menu): ").strip()
-    if val.lower() in ("q", ":q"):
-        raise CancelAction()
-    return val
+    return read_line_ctrl_q(f" > {label} [Ctrl+Q: menu]: ")
 
 
 def load_bridge(so_path: Path) -> ctypes.CDLL:
@@ -181,30 +237,41 @@ def print_banner() -> None:
     print("=" * 80)
 
 
-def print_timing_table(
-    crud_ms: float,
-    file_io_ms: float,
-    step1_ms: float,
-    step2_ms: float,
-    step3_ms: float,
-    step4_ms: float,
-    total_search_ms: float,
+def print_timing_for_mode(
+    mode: str,
+    bulk_10k_ms: float,
+    crud_ms: float = 0.0,
+    file_io_ms: float = 0.0,
+    search_timings: tuple[float, float, float, float, float, float] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
 ) -> None:
     print("-" * 80)
-    print(" PART 3: EXECUTION TIME (EXECUTION PROFILING - ms)")
+    print(" PART 3: EXECUTION TIME (ms)")
     print("-" * 80)
-    print(" +-----------------------------------------------------+---------------+")
-    print(" | Execution step                                      | Time (ms)     |")
-    print(" +-----------------------------------------------------+---------------+")
-    print(f" | [CRUD-CPP] Add / Update / Delete on SyncStorage    | {crud_ms:10.4f} ms |")
-    print(f" | [CRUD-IO]  Sync write to tests/data/patients..     | {file_io_ms:10.4f} ms |")
-    print(f" | [1] Query normalization & Prefix hints (TermTrie)  | {step1_ms:10.4f} ms |")
-    print(f" | [2] Galloping Search + 2-pointer ID union (IdUnion)| {step2_ms:10.4f} ms |")
-    print(f" | [3] Field-priority TF & ANSI Highlighting          | {step3_ms:10.4f} ms |")
-    print(f" | [4] TopKRanker (Min-Heap) + SnippetExtractor       | {step4_ms:10.4f} ms |")
-    print(" +-----------------------------------------------------+---------------+")
-    print(f" | TOTAL SEARCH EXECUTION TIME                        | {total_search_ms:10.4f} ms |")
-    print(" +----------------------------------------------------+---------------+")
+    if mode == "1":
+        print(f" Add (1 record)   : {crud_ms:10.4f} ms")
+        if file_io_ms > 0.0:
+            print(f" File sync        : {file_io_ms:10.4f} ms")
+        print(f" Add (10k bulk)   : {bulk_10k_ms:10.4f} ms")
+    elif mode == "2":
+        print(f" Update (1 record): {crud_ms:10.4f} ms")
+        if file_io_ms > 0.0:
+            print(f" File sync        : {file_io_ms:10.4f} ms")
+        print(f" Add (10k bulk)   : {bulk_10k_ms:10.4f} ms")
+    elif mode == "3":
+        print(f" Delete (1 record): {crud_ms:10.4f} ms")
+        if file_io_ms > 0.0:
+            print(f" File sync        : {file_io_ms:10.4f} ms")
+        print(f" Add (10k bulk)   : {bulk_10k_ms:10.4f} ms")
+    elif mode == "4":
+        _, s1, s2, s3, s4, total_ms = search_timings
+        print(f" [1] Trie/Query   : {s1:10.4f} ms")
+        print(f" [2] Galloping/ID : {s2:10.4f} ms")
+        print(f" [3] TF/Highlight : {s3:10.4f} ms")
+        print(f" [4] TopK/Snippet : {s4:10.4f} ms")
+        print(f" Total Search     : {total_ms:10.4f} ms")
+        print(f" Add (10k bulk)   : {bulk_10k_ms:10.4f} ms")
+    else:
+        print(f" Add (10k bulk)   : {bulk_10k_ms:10.4f} ms")
 
 
 def parse_search_payload(payload: str) -> dict:
@@ -252,7 +319,6 @@ def main() -> None:
     lib = load_bridge(so_path)
     engine = lib.bridge_create_engine()
     sync_file_on_crud = True
-    last_file_io_ms = 0.0
 
     try:
         print_banner()
@@ -260,11 +326,11 @@ def main() -> None:
         if not data_file.exists():
             generate_10k_file(data_file, 10000)
         loaded_count, records = load_records_from_file(lib, engine, data_file)
-        init_ms = (time.perf_counter() - t_init_start) * 1000.0
+        bulk_10k_ms = (time.perf_counter() - t_init_start) * 1000.0
         vocab_cnt = lib.bridge_vocab_token_count(engine)
 
         print(f"[INIT] Data file: {data_file.relative_to(repo_root)} ({loaded_count:,} records)")
-        print(f"       Unique tokens: {vocab_cnt:,} | Initialization time: {init_ms:.4f} ms")
+        print(f"       Unique tokens: {vocab_cnt:,} | 10k load/add time: {bulk_10k_ms:.4f} ms")
 
         while True:
             cur_docs = lib.bridge_doc_count(engine)
@@ -283,22 +349,28 @@ def main() -> None:
             print("   [4] Search            -> Enter query (comma-separated ',' OR space-separated)")
             print("   [5] Toggle CRUD file sync to tests/data/patients_10k.txt")
             print("   [0] Exit program")
-            print("   * Note: While inside [1..4], enter 'q' to cancel and return to the menu.")
+            print("   * Note: Press Ctrl+Q at any prompt to cancel and return to the menu.")
 
-            choice = input("\n > Enter choice: ").strip()
+            choice = read_line_ctrl_q("\n > Enter choice: ")
 
             if choice == "0":
                 print("Exited program.")
                 break
 
             try:
+                if choice in ("1", "2", "3", "4", "5"):
+                    wait_enter("Press Enter to open input")
+
                 if choice == "5":
                     sync_file_on_crud = not sync_file_on_crud
+                    wait_enter("Press Enter to show output")
                     print("-" * 80)
                     print(" PART 2: OUTPUT (WEIGHTED TOP-K & SNIPPET)")
                     print("-" * 80)
                     print(f" Switched CRUD file sync mode to: {'ON' if sync_file_on_crud else 'OFF'}")
-                    print_timing_table(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+                    wait_enter("Press Enter to show time")
+                    print_timing_for_mode("5", bulk_10k_ms)
+                    wait_enter("Press Enter to return to menu")
 
                 elif choice in ("1", "2"):
                     action_label = "ADD" if choice == "1" else "UPDATE"
@@ -308,16 +380,18 @@ def main() -> None:
                     diag = prompt_or_cancel("Enter Diagnosis")
                     note = prompt_or_cancel("Enter Note")
 
+                    wait_enter("Press Enter to show output")
+
                     try:
                         age_val = int(age_raw)
                     except ValueError:
                         print("-" * 80)
                         print(" PART 2: OUTPUT (WEIGHTED TOP-K & SNIPPET)")
                         print("-" * 80)
-                        print(f" [{action_label}] Failed: Age '{age_raw}' is not a valid integer.")
-                        print_timing_table(
-                            lib.bridge_last_crud_ms(engine), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
-                        )
+                        print(f" [{action_label}] FAILED: Age '{age_raw}' is not a valid integer.")
+                        wait_enter("Press Enter to show time")
+                        print_timing_for_mode(choice, bulk_10k_ms, lib.bridge_last_crud_ms(engine), 0.0)
+                        wait_enter("Press Enter to return to menu")
                         continue
 
                     out_msg = ctypes.c_char_p(None)
@@ -343,11 +417,11 @@ def main() -> None:
                         )
 
                     msg_text = consume_c_str(lib, ctypes.cast(out_msg, ctypes.c_void_p).value)
-                    last_file_io_ms = 0.0
+                    file_io_ms = 0.0
                     if ok:
                         records[pid] = (name, age_val, diag, note)
                         if sync_file_on_crud:
-                            last_file_io_ms = save_records_to_file(data_file, records)
+                            file_io_ms = save_records_to_file(data_file, records)
 
                     status_str = "SUCCESS" if ok else "FAILED"
                     print("-" * 80)
@@ -357,18 +431,14 @@ def main() -> None:
                         f" [{action_label}] {status_str}: {msg_text} | "
                         f"Current total records: {lib.bridge_doc_count(engine):,}"
                     )
-                    print_timing_table(
-                        lib.bridge_last_crud_ms(engine),
-                        last_file_io_ms,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                    )
+                    wait_enter("Press Enter to show time")
+                    print_timing_for_mode(choice, bulk_10k_ms, lib.bridge_last_crud_ms(engine), file_io_ms)
+                    wait_enter("Press Enter to return to menu")
 
                 elif choice == "3":
                     pid = prompt_or_cancel("Enter ID to delete (e.g. IUP-000001-2020)")
+                    wait_enter("Press Enter to show output")
+
                     out_msg = ctypes.c_char_p(None)
                     ok = lib.bridge_delete_doc(
                         engine,
@@ -376,11 +446,11 @@ def main() -> None:
                         ctypes.byref(out_msg),
                     )
                     msg_text = consume_c_str(lib, ctypes.cast(out_msg, ctypes.c_void_p).value)
-                    last_file_io_ms = 0.0
+                    file_io_ms = 0.0
                     if ok:
                         records.pop(pid, None)
                         if sync_file_on_crud:
-                            last_file_io_ms = save_records_to_file(data_file, records)
+                            file_io_ms = save_records_to_file(data_file, records)
 
                     status_str = "SUCCESS" if ok else "FAILED"
                     print("-" * 80)
@@ -390,19 +460,16 @@ def main() -> None:
                         f" [DELETE] {status_str}: {msg_text} | "
                         f"Current total records: {lib.bridge_doc_count(engine):,}"
                     )
-                    print_timing_table(
-                        lib.bridge_last_crud_ms(engine),
-                        last_file_io_ms,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                    )
+                    wait_enter("Press Enter to show time")
+                    print_timing_for_mode("3", bulk_10k_ms, lib.bridge_last_crud_ms(engine), file_io_ms)
+                    wait_enter("Press Enter to return to menu")
 
                 elif choice == "4":
                     query = prompt_or_cancel("Enter search keywords")
                     topk_raw = prompt_or_cancel("Enter Top-K to display (default 5)")
+
+                    wait_enter("Press Enter to show output")
+
                     try:
                         top_k = int(topk_raw) if topk_raw else 5
                         if top_k <= 0:
@@ -432,8 +499,8 @@ def main() -> None:
                             print(f"             Age    : {item['age']} | Diagnosis: {item['hi_diag']}")
                             print(f"             Snippet: {item['snippet']}\n")
 
-                    crud_ms, s1, s2, s3, s4, total_ms = parsed["timings"]
-                    print_timing_table(crud_ms, last_file_io_ms, s1, s2, s3, s4, total_ms)
+                    print_timing_for_mode("4", bulk_10k_ms, search_timings=parsed["timings"])
+                    wait_enter("Press Enter to return to menu")
 
                 else:
                     print("Invalid choice, please enter a number from 0 to 5.")
@@ -447,6 +514,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 """
 ================================================================================
 DETAILED BUILD & TEST GUIDE (WSL UBUNTU)
