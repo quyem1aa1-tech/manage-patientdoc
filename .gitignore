@@ -65,3 +65,11 @@ Thumbs.db
 # ==========================================
 tests/data/*
 !tests/data/.gitkeep
+
+# ==========================================
+# Local scripts & generated artifacts
+# ==========================================
+scripts/run_local.sh
+scripts/*.so
+build/
+data/patients_100k.txt
