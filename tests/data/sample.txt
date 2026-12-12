@@ -1,6 +1,0 @@
-5
-Hoa 19 21120001 HoChiMinh
-Cuong 20 21120002 HaNoi
-Linh 23 21120003 CanTho
-An 19 21120004 HaNoi
-Dung 18 21120005 HoChiMinh
