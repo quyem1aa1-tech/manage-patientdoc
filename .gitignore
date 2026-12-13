@@ -69,7 +69,6 @@ tests/data/*
 # ==========================================
 # Local scripts & generated artifacts
 # ==========================================
-scripts/run_local.sh
 scripts/*.so
 build/
 data/patients_100k.txt
