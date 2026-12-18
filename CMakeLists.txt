@@ -46,8 +46,7 @@ target_compile_options(
 # APPS
 # ==============================================================================
 
-add_executable(patient_app apps/main.cpp)
-target_link_libraries(patient_app PRIVATE warning_flags)
+add_subdirectory(apps)
 
 # ==============================================================================
 # ADD SUBDIRECTORIES
