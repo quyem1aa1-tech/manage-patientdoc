@@ -18,7 +18,8 @@
     },
     "clangd.arguments": [
         "--clang-tidy",
-        "--background-index"
+        "--background-index",
+        "--query-driver=/usr/bin/g++"
     ],
     "python.REPL.enableREPLSmartSend": false
 }

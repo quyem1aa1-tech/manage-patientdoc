@@ -11,6 +11,10 @@ help:
 	@grep -E '^## [a-zA-Z0-9_%-]+: .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = "(: |## )"}; {printf "  \033[36m%-12s\033[0m %s\n", $$2, $$3}'
 
+## update: cmake --build build/debug
+update:
+	@cmake --build build/debug
+
 ## build: Configure and build the project (Debug mode)
 build:
 	@cmake --preset debug
@@ -36,5 +40,8 @@ gen-sample:
 	@echo "Test sample data generated."
 
 ## run-%: Pattern rule matching any test identifier
+
+run: 
+	./scripts/run_local.sh
 run-%:
 	@bash scripts/run.sh $*

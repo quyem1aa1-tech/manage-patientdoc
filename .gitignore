@@ -51,12 +51,24 @@ cmake-build-release/
 *.vcxproj*
 
 # VS Code (Ignore all user state, keep shared project configs)
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+.vscode
+.env
 
 # ==========================================
 # 5. Operating System Files
 # ==========================================
 .DS_Store
 Thumbs.db
+
+# ==========================================
+# 6. DATA TEST
+# ==========================================
+tests/data/*
+!tests/data/.gitkeep
+
+# ==========================================
+# Local scripts & generated artifacts
+# ==========================================
+scripts/*.so
+build/
+data/patients_100k.txt

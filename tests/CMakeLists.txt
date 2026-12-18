@@ -1,2 +1,7 @@
-add_executable(test_sample unit/test_sample.cpp)
-target_link_libraries(test_sample PRIVATE warning_flags GTest::gtest_main)
+set(TEST_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/data")
+
+add_subdirectory(unit/TruongTheVinh)
+
+add_subdirectory(unit/TrinhTranVinh)
+
+add_subdirectory(unit/ChungChiTam)
