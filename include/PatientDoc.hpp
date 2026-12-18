@@ -45,4 +45,4 @@ private:
 [[nodiscard]] auto isValidAge(int in_age) noexcept -> bool;
 // NOLINTEND(misc-non-private-member-variables-in-classes)
 
-} // namespace clinic
+} // namespace 
