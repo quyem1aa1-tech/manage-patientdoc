@@ -40,5 +40,8 @@ gen-sample:
 	@echo "Test sample data generated."
 
 ## run-%: Pattern rule matching any test identifier
+
+run: 
+	./scripts/run_local.sh
 run-%:
 	@bash scripts/run.sh $*

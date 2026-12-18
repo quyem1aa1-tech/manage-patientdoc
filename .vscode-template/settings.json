@@ -19,7 +19,7 @@
     "clangd.arguments": [
         "--clang-tidy",
         "--background-index",
-        "--header-insertion=never"
+        "--query-driver=/usr/bin/g++"
     ],
     "python.REPL.enableREPLSmartSend": false
 }
