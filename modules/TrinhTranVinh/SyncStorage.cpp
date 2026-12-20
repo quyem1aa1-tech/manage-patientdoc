@@ -1,6 +1,12 @@
 #include "SyncStorage.hpp"
 #include "Trie.hpp"
 #include "InvertedIndex.hpp"
+#include <chrono>
+
+long long g_index_ns;
+long long g_get_tokens_ns;
+long long g_trie_ns;
+
 
 namespace module {
 
@@ -32,12 +38,23 @@ namespace module {
     Add a patient document to the storage
     */
     auto SyncStorage::addDoc(const clinic::Patient& patient) -> bool {
+        using C = std::chrono::steady_clock;
+
+        auto t0 = C::now();
         if (!token_indexing.addDoc(patient)) { return false; }
+        auto t1 = C::now();
 
         const auto& tokens = getTokens(patient.id);
+        auto t2 = C::now();
+
         for (const auto& token : tokens) {
             prefix_tree.insert(token);
         }
+        auto t3 = C::now();
+
+        g_index_ns      += std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+        g_get_tokens_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count();
+        g_trie_ns       += std::chrono::duration_cast<std::chrono::nanoseconds>(t3 - t2).count();
 
         return true;
     }
