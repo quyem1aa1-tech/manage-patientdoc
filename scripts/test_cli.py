@@ -592,6 +592,7 @@ def main() -> None:
                             fallback_name = cached[0] if cached else "-"
                             fallback_age = str(cached[1]) if cached else "-"
                             fallback_diag = cached[2] if cached else "-"
+                            fallback_note = cached[3] if cached else "-"
 
                             snippet_name, snippet_diag, _ = extract_parts_from_snippet(item["snippet"])
 
@@ -603,6 +604,7 @@ def main() -> None:
                             display_diag = sanitize_diag(
                                 item["hi_diag"], snippet_diag, display_age, fallback_diag
                             )
+                            display_note = strip_ansi(fallback_note) if fallback_note else "-"
                             display_snippet = sanitize_snippet(item["snippet"], display_diag)
 
                             print(
@@ -612,6 +614,7 @@ def main() -> None:
                             print(f"             Name      : {display_name}")
                             print(f"             Age       : {display_age}")
                             print(f"             Diagnosis : {display_diag}")
+                            print(f"             Note      : {display_note}")
                             print(f"             Snippet   : {display_snippet}\n")
 
                     print_timing_for_mode("4", bulk_ms, search_timings=parsed["timings"])
