@@ -1,11 +1,11 @@
 import ctypes
 import os
 from pathlib import Path
+import re
 import sys
 import termios
 import time
 import tty
-
 
 FIRST_NAMES = ["Nguyen", "Tran", "Le", "Pham", "Hoang", "Huynh", "Phan", "Vu", "Vo", "Dang"]
 MIDDLE_NAMES = ["Van", "Thi", "Minh", "Hoang", "Quoc", "Thanh", "Duc", "Ngoc", "Gia", "Anh"]
@@ -30,10 +30,75 @@ NOTES = [
 ]
 
 CTRL_Q = "\x11"
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class CancelAction(Exception):
     """Raised when user presses Ctrl+Q to cancel and return to the menu."""
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text).strip()
+
+
+def is_valid_diag_text(text: str) -> bool:
+    plain = strip_ansi(text).replace("[", "").replace("]", "").strip()
+    if not plain or plain.isdigit():
+        return False
+    if plain.upper() in {"NOTES", "DIAG", "NAME", "NONE"}:
+        return False
+    return True
+
+
+def extract_parts_from_snippet(snippet: str) -> tuple[str, str, str]:
+    """Tách dạng 'Name|diag|[hi] diag' nếu C++ nhét gộp vào snippet."""
+    raw = snippet.strip()
+    if "|" not in raw:
+        return "", "", raw
+
+    parts = [p.strip() for p in raw.split("|")]
+    if len(parts) >= 3:
+        name_part, diag_part, hi_part = parts[0], parts[1], "|".join(parts[2:])
+        return name_part, diag_part, hi_part
+    if len(parts) == 2:
+        return "", parts[0], parts[1]
+    return "", "", raw
+
+
+def sanitize_name(value: str, fallback: str = "-") -> str:
+    cleaned = strip_ansi(value)
+    if not cleaned or cleaned.isdigit() or cleaned.upper() in {"NOTES", "DIAG", "NAME", "NONE"}:
+        return fallback
+    return cleaned
+
+
+def sanitize_age(age_raw: str, fallback_age: str) -> str:
+    cleaned = strip_ansi(age_raw)
+    if cleaned.isdigit():
+        return cleaned
+    if fallback_age.isdigit():
+        return fallback_age
+    return "-"
+
+
+def sanitize_diag(diag_raw: str, snippet_diag: str, age_text: str, fallback_diag: str) -> str:
+    for candidate in (diag_raw, snippet_diag, fallback_diag):
+        if not candidate:
+            continue
+        cleaned = candidate.strip()
+        if cleaned == age_text:
+            continue
+        if is_valid_diag_text(cleaned):
+            return cleaned
+    return fallback_diag if is_valid_diag_text(fallback_diag) else "-"
+
+
+def sanitize_snippet(snippet: str, hi_diag: str) -> str:
+    _, _, hi_part = extract_parts_from_snippet(snippet)
+    cleaned = hi_part.strip() if hi_part.strip() else snippet.strip()
+    if not cleaned:
+        cleaned = hi_diag
+    return cleaned
 
 
 def read_line_ctrl_q(prompt: str) -> str:
@@ -175,7 +240,6 @@ def generate_100k_with_garbage(data_file: Path, count: int = 100000) -> None:
         year = 2020 + (i % 7)
         pid = f"IUP-{i:06d}-{year:04d}"
         if i % 10 == 0:
-            # 10% garbage data (10,000 out of 100,000 rows)
             mode = (i // 10) % 3
             if mode == 0:
                 lines.append(f"INVALID-{i}\tNguyen Van 99\t250\tgarbage diag\tgarbage note\n")
@@ -294,25 +358,35 @@ def parse_search_payload(payload: str) -> dict:
     for line in payload.splitlines():
         if line.startswith("TOKENS|"):
             raw_toks = line[len("TOKENS|"):]
-            tokens = [t for t in raw_toks.split(",") if t]
+            tokens = [t.strip() for t in raw_toks.split(",") if t.strip()]
         elif line.startswith("TOTAL|"):
-            total_matches = int(line[len("TOTAL|"):])
+            try:
+                total_matches = int(line[len("TOTAL|"):].strip())
+            except ValueError:
+                total_matches = 0
         elif line.startswith("ITEM|"):
-            parts = line[len("ITEM|"):].split("|", maxsplit=7)
-            if len(parts) == 8:
+            parts = line[len("ITEM|"):].split("|")
+            if len(parts) >= 7:
+                try:
+                    score_val = float(parts[1])
+                except ValueError:
+                    score_val = 0.0
                 items.append({
-                    "doc_id": parts[0],
-                    "score": float(parts[1]),
-                    "mask": parts[2],
-                    "age": parts[3],
-                    "hi_name": parts[4],
-                    "hi_diag": parts[5],
-                    "snippet": parts[7],
+                    "doc_id": parts[0].strip(),
+                    "score": score_val,
+                    "mask": parts[2].strip(),
+                    "age": parts[3].strip(),
+                    "hi_name": parts[4].strip(),
+                    "hi_diag": parts[5].strip(),
+                    "snippet": "|".join(parts[6:]).strip(),
                 })
         elif line.startswith("TIMING|"):
             t_parts = line[len("TIMING|"):].split("|")
             if len(t_parts) == 6:
-                timings = tuple(float(x) for x in t_parts)
+                try:
+                    timings = tuple(float(x) for x in t_parts)
+                except ValueError:
+                    timings = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
     return {
         "tokens": tokens,
@@ -503,13 +577,32 @@ def main() -> None:
                         print("   (No matching records found for this query.)")
                     else:
                         for rank_idx, item in enumerate(parsed["items"], start=1):
+                            doc_id = item["doc_id"]
+                            cached = records.get(doc_id)
+                            fallback_name = cached[0] if cached else "-"
+                            fallback_age = str(cached[1]) if cached else "-"
+                            fallback_diag = cached[2] if cached else "-"
+
+                            snippet_name, snippet_diag, _ = extract_parts_from_snippet(item["snippet"])
+
+                            display_name = sanitize_name(
+                                item["hi_name"] if is_valid_diag_text(item["hi_name"]) else snippet_name,
+                                fallback_name,
+                            )
+                            display_age = sanitize_age(item["age"], fallback_age)
+                            display_diag = sanitize_diag(
+                                item["hi_diag"], snippet_diag, display_age, fallback_diag
+                            )
+                            display_snippet = sanitize_snippet(item["snippet"], display_diag)
+
                             print(
-                                f"   [TopK #{rank_idx}] ID: {item['doc_id']} | "
+                                f"   [TopK #{rank_idx}] ID: {doc_id} | "
                                 f"Score: {item['score']:.2f} | FieldMask: {item['mask']}"
                             )
-                            print(f"             Name   : {item['hi_name']}")
-                            print(f"             Age    : {item['age']} | Diagnosis: {item['hi_diag']}")
-                            print(f"             Snippet: {item['snippet']}\n")
+                            print(f"             Name      : {display_name}")
+                            print(f"             Age       : {display_age}")
+                            print(f"             Diagnosis : {display_diag}")
+                            print(f"             Snippet   : {display_snippet}\n")
 
                     print_timing_for_mode("4", bulk_100k_ms, search_timings=parsed["timings"])
                     wait_enter("Press Enter to return to menu")
