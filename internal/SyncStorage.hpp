@@ -4,6 +4,12 @@
 #include "Trie.hpp"
 #include "InvertedIndex.hpp"
 
+// Testing addDoc runtime
+extern long long g_index_ns;
+extern long long g_get_tokens_ns;
+extern long long g_trie_ns;
+
+
 namespace module {
 
 class SyncStorage {

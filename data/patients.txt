@@ -1,4 +1,4 @@
-IUP-000001-2021	Tran Van Tam	19	tang huyet ap giai doan 1	xet nghiem mau dinh ky
+git IUP-000001-2021	Tran Van Tam	19	tang huyet ap giai doan 1	xet nghiem mau dinh ky
 IUP-000002-2022	Le Van Tam	20	dai thao duong type 2	theo doi huyet ap hang ngay
 IUP-000003-2023	Pham Van Tam	21	viem phe quan cap	can giam an man va nghi ngoi
 IUP-000004-2024	Hoang Van Tam	22	roi loan nhip tim	cho ket qua sieu am bung

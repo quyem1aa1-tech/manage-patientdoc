@@ -1,10 +1,10 @@
 import ctypes
 from pathlib import Path
+import re
 import sys
 import termios
 import time
 import tty
-
 
 RECORD_COUNT = 100000
 
@@ -31,10 +31,36 @@ NOTES = [
 ]
 
 CTRL_Q = "\x11"
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class CancelAction(Exception):
     """Raised when user presses Ctrl+Q to cancel and return to the menu."""
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text).strip()
+
+
+def sanitize_field(value: str, fallback: str = "-") -> str:
+    cleaned = strip_ansi(value)
+    if not cleaned:
+        return fallback
+    # Tránh trường hợp payload bị nhét nhầm nhãn "NOTES" / "DIAG" vào cột tên hoặc tuổi
+    if cleaned.upper() in {"NOTES", "DIAG", "NAME"}:
+        return fallback
+    return cleaned
+
+
+def sanitize_snippet(snippet: str, hi_diag: str) -> str:
+    cleaned = snippet.strip()
+    if "|" in cleaned:
+        left, right = cleaned.split("|", maxsplit=1)
+        if strip_ansi(left).lower() == strip_ansi(right).replace("[", "").replace("]", "").lower():
+            cleaned = right.strip()
+    if not cleaned:
+        cleaned = hi_diag
+    return cleaned
 
 
 def read_line_ctrl_q(prompt: str) -> str:
@@ -285,25 +311,35 @@ def parse_search_payload(payload: str) -> dict:
     for line in payload.splitlines():
         if line.startswith("TOKENS|"):
             raw_toks = line[len("TOKENS|"):]
-            tokens = [t for t in raw_toks.split(",") if t]
+            tokens = [t.strip() for t in raw_toks.split(",") if t.strip()]
         elif line.startswith("TOTAL|"):
-            total_matches = int(line[len("TOTAL|"):])
+            try:
+                total_matches = int(line[len("TOTAL|"):].strip())
+            except ValueError:
+                total_matches = 0
         elif line.startswith("ITEM|"):
             parts = line[len("ITEM|"):].split("|", maxsplit=7)
             if len(parts) == 8:
+                try:
+                    score_val = float(parts[1])
+                except ValueError:
+                    score_val = 0.0
                 items.append({
-                    "doc_id": parts[0],
-                    "score": float(parts[1]),
-                    "mask": parts[2],
-                    "age": parts[3],
-                    "hi_name": parts[4],
-                    "hi_diag": parts[5],
-                    "snippet": parts[7],
+                    "doc_id": parts[0].strip(),
+                    "score": score_val,
+                    "mask": parts[2].strip(),
+                    "age": parts[3].strip(),
+                    "hi_name": parts[4].strip(),
+                    "hi_diag": parts[5].strip(),
+                    "snippet": parts[7].strip(),
                 })
         elif line.startswith("TIMING|"):
             t_parts = line[len("TIMING|"):].split("|")
             if len(t_parts) == 6:
-                timings = tuple(float(x) for x in t_parts)
+                try:
+                    timings = tuple(float(x) for x in t_parts)
+                except ValueError:
+                    timings = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
     return {
         "tokens": tokens,
@@ -493,13 +529,25 @@ def main() -> None:
                         print("   (No matching records found for this query.)")
                     else:
                         for rank_idx, item in enumerate(parsed["items"], start=1):
+                            doc_id = item["doc_id"]
+                            cached = records.get(doc_id)
+                            fallback_name = cached[0] if cached else "-"
+                            fallback_age = str(cached[1]) if cached else "-"
+                            fallback_diag = cached[2] if cached else "-"
+
+                            display_name = sanitize_field(item["hi_name"], fallback_name)
+                            display_age = sanitize_field(item["age"], fallback_age)
+                            display_diag = sanitize_field(item["hi_diag"], fallback_diag)
+                            display_snippet = sanitize_snippet(item["snippet"], display_diag)
+
                             print(
-                                f"   [TopK #{rank_idx}] ID: {item['doc_id']} | "
+                                f"   [TopK #{rank_idx}] ID: {doc_id} | "
                                 f"Score: {item['score']:.2f} | FieldMask: {item['mask']}"
                             )
-                            print(f"             Name   : {item['hi_name']}")
-                            print(f"             Age    : {item['age']} | Diagnosis: {item['hi_diag']}")
-                            print(f"             Snippet: {item['snippet']}\n")
+                            print(f"             Name      : {display_name}")
+                            print(f"             Age       : {display_age}")
+                            print(f"             Diagnosis : {display_diag}")
+                            print(f"             Snippet   : {display_snippet}\n")
 
                     print_timing_for_mode("4", bulk_100k_ms, search_timings=parsed["timings"])
                     wait_enter("Press Enter to return to menu")
