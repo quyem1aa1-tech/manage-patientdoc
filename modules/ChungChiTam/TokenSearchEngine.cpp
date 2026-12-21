@@ -259,9 +259,12 @@ auto collectPrefixSuggestions(
     return out;
 }
 
-// Search and rank a single token: Galloping exact -> unionAcrossFields [IdUnion + InvertedIndex] or substring fallback
+// Search and rank a single token:
+// Exact: Galloping Search -> InvertedIndex::search() -> unionSortedIds()
+// Fallback (Scenario 2): TermTrie::findByPrefix() -> InvertedIndex::search() -> unionSortedIds()
 auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
+    Autocorrect::TermTrie& trie,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     const std::vector<std::string>& sorted_all_keys,
     std::string_view target) -> std::vector<RankedPatientResult> {
@@ -270,24 +273,7 @@ auto searchAndRankSingleToken(
         return {};
     }
 
-    const bool is_exact = (gallopingSearchKey(sorted_all_keys, clean_target) != -1);
-
-    bool has_match_in_vocab = is_exact;
-    if (!has_match_in_vocab) {
-        for (const auto& vocab_key : sorted_all_keys) {
-            if (vocab_key.find(clean_target) != std::string::npos) {
-                has_match_in_vocab = true;
-                break;
-            }
-        }
-    }
-
-    if (!has_match_in_vocab) {
-        return {};
-    }
-
     // [TRUONG THE VINH INTEGRATION - indexing::SearchField]
-    // Iterate over SearchField enum values to gather matching IDs via collectIdsBySearchField -> unionSortedIds
     constexpr std::array<indexing::SearchField, 4> kEnumFields = {
         indexing::SearchField::Name,
         indexing::SearchField::Diagosis,
@@ -295,19 +281,25 @@ auto searchAndRankSingleToken(
         indexing::SearchField::Note,
     };
 
-    indexing::IdList candidate_ids;
+    const bool is_exact = (gallopingSearchKey(sorted_all_keys, clean_target) != -1);
+
+    std::vector<std::string> matched_tokens;
     if (is_exact) {
+        matched_tokens.push_back(clean_target);
+    } else {
+        matched_tokens = trie.findByPrefix(clean_target);
+        if (matched_tokens.empty()) {
+            return {};
+        }
+    }
+
+    indexing::IdList candidate_ids;
+    for (const auto& tok : matched_tokens) {
         for (indexing::SearchField sf : kEnumFields) {
             const indexing::IdList field_ids =
-                collectIdsBySearchField(index, sf, clean_target);
+                collectIdsBySearchField(index, sf, tok);
             candidate_ids = unionSortedIds(candidate_ids, field_ids);
         }
-    } else {
-        for (const auto& [pid, patient] : patients_by_id) {
-            (void)patient;
-            candidate_ids.push_back(pid);
-        }
-        dedupAndSort(candidate_ids);
     }
 
     std::vector<RankedPatientResult> results;
@@ -324,7 +316,7 @@ auto searchAndRankSingleToken(
         int hits = 0;
         for (const auto& k : p_keys) {
             const bool matched = is_exact ? (k == clean_target)
-                                          : (k.find(clean_target) != std::string::npos);
+                                          : (k.rfind(clean_target, 0) == 0);
             if (matched) {
                 ++hits;
             }
@@ -346,8 +338,10 @@ auto searchAndRankSingleToken(
 }
 
 // Search and rank comma-separated tokens using IndexInspector::getFieldTokens [Truong The Vinh]
+// and TermTrie [Trinh Tran Vinh] for prefix fallback
 auto searchAndRankMultiComma(
     const indexing::InvertedIndex& index,
+    Autocorrect::TermTrie& trie,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     std::string_view raw_query) -> std::vector<RankedPatientResult> {
     const std::vector<std::string> tokens = splitCommaQueries(raw_query);
@@ -364,7 +358,7 @@ auto searchAndRankMultiComma(
 
     for (const auto& tok : tokens) {
         auto single_results =
-            searchAndRankSingleToken(index, patients_by_id, sorted_all_keys, tok);
+            searchAndRankSingleToken(index, trie, patients_by_id, sorted_all_keys, tok);
         for (const auto& item : single_results) {
             total_score_by_id[item.patient_id] += item.match_count;
             if (item.exact_match) {
@@ -439,21 +433,22 @@ auto buildCandidatePostings(
     return out;
 }
 
-// [TRINH TRAN VINH MODULE INTEGRATION - module::SyncStorage + Autocorrect::TopKRanker]
+// [TRINH TRAN VINH MODULE INTEGRATION - module::SyncStorage + Autocorrect::TermTrie + Autocorrect::TopKRanker]
 auto searchAndRankWithSyncStorage(
     module::SyncStorage& storage,
+    Autocorrect::TermTrie& trie,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     std::string_view raw_query,
     std::size_t top_k) -> std::vector<Autocorrect::ScoredDoc> {
     const std::vector<RankedPatientResult> ranked =
-        searchAndRankMultiComma(storage.getIndexing(), patients_by_id, raw_query);
+        searchAndRankMultiComma(storage.getIndexing(), trie, patients_by_id, raw_query);
     const std::vector<Autocorrect::CandidatePosting> postings =
         buildCandidatePostings(ranked);
     const Autocorrect::TopKRanker ranker;
     return ranker.selectTopK(postings, top_k);
 }
 
-// [CHUNGCHITAM CORE LOGIC] Highlight matched substrings in text using ANSI escape sequences
+// [CHUNGCHITAM CORE LOGIC] Highlight matched prefixes in text using ANSI escape sequences
 auto highlightAnsiMulti(std::string_view text,
                         const std::vector<std::string>& tokens,
                         std::string_view ansi_start,
@@ -476,8 +471,12 @@ auto highlightAnsiMulti(std::string_view text,
             if (found == std::string::npos) {
                 break;
             }
-            for (std::size_t idx = found; idx < found + tok.size(); ++idx) {
-                marked[idx] = true;
+            const bool at_word_start =
+                (found == 0) || !std::isalnum(static_cast<unsigned char>(lower_text[found - 1]));
+            if (at_word_start) {
+                for (std::size_t idx = found; idx < found + tok.size(); ++idx) {
+                    marked[idx] = true;
+                }
             }
             pos = found + 1;
         }

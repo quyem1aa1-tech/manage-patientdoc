@@ -1,11 +1,11 @@
-#include"libtam.hpp"
+#include "libtam.hpp"
 
 using namespace chungchitam;
 using namespace clinic;
 using namespace indexing;
 using Clock = std::chrono::steady_clock;
-//make update
-//./build/debug/test_search_tam
+// make update
+// ./build/debug/test_search_tam
 namespace {
 
 auto formatFieldTagsAnsi(const RankedPatientResult& item,
@@ -34,8 +34,9 @@ void runSearchScenario(std::string_view scenario_name,
     const auto parsed_tokens = splitCommaQueries(raw_query);
 
     const auto t0 = Clock::now();
+    // Truyền thêm storage.getTrie() cho kịch bản 2 (TermTrie prefix fallback)
     const auto ranked = searchAndRankMultiComma(
-        storage.getIndexing(), patients_by_id, raw_query);
+        storage.getIndexing(), storage.getTrie(), patients_by_id, raw_query);
     const auto postings = buildCandidatePostings(ranked);
     const Autocorrect::TopKRanker ranker;
     const auto top_docs = ranker.selectTopK(postings, top_k);
@@ -51,7 +52,7 @@ void runSearchScenario(std::string_view scenario_name,
             std::cout << ", ";
         }
         const int idx = gallopingSearchKey(sorted_vocab, parsed_tokens[i]);
-        std::cout << parsed_tokens[i] << (idx >= 0 ? "[gallop-exact]" : "[sub/none]");
+        std::cout << parsed_tokens[i] << (idx >= 0 ? "[gallop-exact]" : "[trie-prefix/none]");
     }
     std::cout << " | Time: " << std::fixed << std::setprecision(4) << elapsed_ms
               << " ms | Ranked hits: " << ranked.size() << "\n";
@@ -133,7 +134,7 @@ auto main() -> int {
     }
 
     runSearchScenario("Galloping exact", storage, patients_by_id, sorted_vocab, "viem");
-    runSearchScenario("Substring fallback", storage, patients_by_id, sorted_vocab, "kha");
+    runSearchScenario("TermTrie prefix fallback", storage, patients_by_id, sorted_vocab, "kha");
     runSearchScenario("Multi-comma query", storage, patients_by_id, sorted_vocab,
                       "viem, gan, tam, kham");
     runSearchScenario("Comma case (chung chi tam, viem gan, 20, cho kham)",
