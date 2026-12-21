@@ -67,31 +67,40 @@ def extract_parts_from_snippet(snippet: str) -> tuple[str, str, str]:
 
 
 def sanitize_name(value: str, fallback: str = "-") -> str:
-    cleaned = strip_ansi(value)
-    if not cleaned or cleaned.isdigit() or cleaned.upper() in {"NOTES", "DIAG", "NAME", "NONE"}:
+    plain = strip_ansi(value)
+    if not plain or plain.isdigit() or plain.upper() in {"NOTES", "DIAG", "NAME", "NONE"}:
         return fallback
-    return cleaned
+    return value.strip()
 
 
 def sanitize_age(age_raw: str, fallback_age: str) -> str:
-    cleaned = strip_ansi(age_raw)
-    if cleaned.isdigit():
-        return cleaned
+    plain = strip_ansi(age_raw)
+    if plain.isdigit():
+        return age_raw.strip()
     if fallback_age.isdigit():
         return fallback_age
     return "-"
 
 
 def sanitize_diag(diag_raw: str, snippet_diag: str, age_text: str, fallback_diag: str) -> str:
+    age_plain = strip_ansi(age_text)
     for candidate in (diag_raw, snippet_diag, fallback_diag):
         if not candidate:
             continue
         cleaned = candidate.strip()
-        if cleaned == age_text:
+        if strip_ansi(cleaned) == age_plain:
             continue
         if is_valid_diag_text(cleaned):
             return cleaned
     return fallback_diag if is_valid_diag_text(fallback_diag) else "-"
+
+
+def sanitize_note(note_raw: str, fallback_note: str) -> str:
+    if strip_ansi(note_raw):
+        return note_raw.strip()
+    if strip_ansi(fallback_note):
+        return fallback_note.strip()
+    return "-"
 
 
 def sanitize_snippet(snippet: str, hi_diag: str) -> str:
@@ -375,8 +384,25 @@ def parse_search_payload(payload: str) -> dict:
             except ValueError:
                 total_matches = 0
         elif line.startswith("ITEM|"):
+            # Định dạng 9 cột (sau "ITEM|" là 8 phần tử):
+            # doc_id|score|mask|hi_age|hi_name|hi_diag|hi_snippet|hi_note
             parts = line[len("ITEM|"):].split("|")
-            if len(parts) >= 7:
+            if len(parts) >= 8:
+                try:
+                    score_val = float(parts[1])
+                except ValueError:
+                    score_val = 0.0
+                items.append({
+                    "doc_id": parts[0].strip(),
+                    "score": score_val,
+                    "mask": parts[2].strip(),
+                    "age": parts[3].strip(),
+                    "hi_name": parts[4].strip(),
+                    "hi_diag": parts[5].strip(),
+                    "snippet": "|".join(parts[6:-1]).strip(),
+                    "hi_note": parts[-1].strip(),
+                })
+            elif len(parts) >= 7:
                 try:
                     score_val = float(parts[1])
                 except ValueError:
@@ -389,6 +415,7 @@ def parse_search_payload(payload: str) -> dict:
                     "hi_name": parts[4].strip(),
                     "hi_diag": parts[5].strip(),
                     "snippet": "|".join(parts[6:]).strip(),
+                    "hi_note": "",
                 })
         elif line.startswith("TIMING|"):
             t_parts = line[len("TIMING|"):].split("|")
@@ -604,7 +631,7 @@ def main() -> None:
                             display_diag = sanitize_diag(
                                 item["hi_diag"], snippet_diag, display_age, fallback_diag
                             )
-                            display_note = strip_ansi(fallback_note) if fallback_note else "-"
+                            display_note = sanitize_note(item.get("hi_note", ""), fallback_note)
                             display_snippet = sanitize_snippet(item["snippet"], display_diag)
 
                             print(

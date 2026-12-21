@@ -5,8 +5,9 @@
 #include <PatientDoc.hpp>
 #include <PatientSearch.hpp>
 // [TRINH TRAN VINH MODULE INTEGRATION - Trie]
-// Use Autocorrect::TermTrie to collect prefix suggestions for each token after splitCommaQueries
+// Use Autocorrect::TermTrie to collect prefix suggestions and handle prefix fallback
 #include <Trie.hpp>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -36,11 +37,38 @@ namespace chungchitam {
     const std::vector<std::string>& tokens)
     -> std::vector<std::pair<std::string, std::vector<std::string>>>;
 
-// [CHUNGCHITAM CORE LOGIC] Search and rank a single token (Galloping exact -> substring fallback + unionAcrossFields)
+
 [[nodiscard]] auto searchAndRankSingleToken(
     const indexing::InvertedIndex& index,
+    Autocorrect::TermTrie& trie,
     const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
     const std::vector<std::string>& sorted_all_keys,
     std::string_view target) -> std::vector<RankedPatientResult>;
+
+// Search and rank comma-separated tokens using InvertedIndex + TermTrie prefix fallback
+[[nodiscard]] auto searchAndRankMultiComma(
+    const indexing::InvertedIndex& index,
+    Autocorrect::TermTrie& trie,
+    const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
+    std::string_view raw_query) -> std::vector<RankedPatientResult>;
+
+// [TRINH TRAN VINH MODULE INTEGRATION - Autocorrect::CandidatePosting]
+[[nodiscard]] auto buildCandidatePostings(
+    const std::vector<RankedPatientResult>& ranked)
+    -> std::vector<Autocorrect::CandidatePosting>;
+
+// [TRINH TRAN VINH MODULE INTEGRATION - module::SyncStorage + Autocorrect::TermTrie + Autocorrect::TopKRanker]
+[[nodiscard]] auto searchAndRankWithSyncStorage(
+    module::SyncStorage& storage,
+    Autocorrect::TermTrie& trie,
+    const std::unordered_map<std::string, clinic::Patient>& patients_by_id,
+    std::string_view raw_query,
+    std::size_t top_k) -> std::vector<Autocorrect::ScoredDoc>;
+
+// [CHUNGCHITAM CORE LOGIC] Highlight matched substrings in text using ANSI escape sequences
+[[nodiscard]] auto highlightAnsiMulti(std::string_view text,
+                                      const std::vector<std::string>& tokens,
+                                      std::string_view ansi_start,
+                                      std::string_view ansi_end) -> std::string;
 
 } // namespace chungchitam

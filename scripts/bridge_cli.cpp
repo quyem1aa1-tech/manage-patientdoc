@@ -258,8 +258,10 @@ auto bridge_search_topk(void* handle,
     const double step1_ms = Ms(t1_end - t1_start).count();
 
     const auto t2_start = Clock::now();
+    // Truyền thêm ctx->storage.getTrie() cho luồng TermTrie prefix fallback
     const std::vector<chungchitam::RankedPatientResult> ranked =
-        chungchitam::searchAndRankMultiComma(ctx->storage.getIndexing(), ctx->patients, effective_query);
+        chungchitam::searchAndRankMultiComma(
+            ctx->storage.getIndexing(), ctx->storage.getTrie(), ctx->patients, effective_query);
     const auto t2_end = Clock::now();
     const double step2_ms = Ms(t2_end - t2_start).count();
 
@@ -267,16 +269,24 @@ auto bridge_search_topk(void* handle,
     const std::vector<Autocorrect::CandidatePosting> postings =
         chungchitam::buildCandidatePostings(ranked);
     std::unordered_map<std::string, std::string> highlighted_name;
+    std::unordered_map<std::string, std::string> highlighted_age;
     std::unordered_map<std::string, std::string> highlighted_diag;
+    std::unordered_map<std::string, std::string> highlighted_note;
     highlighted_name.reserve(ranked.size());
+    highlighted_age.reserve(ranked.size());
     highlighted_diag.reserve(ranked.size());
+    highlighted_note.reserve(ranked.size());
     for (const auto& item : ranked) {
         const auto pit = ctx->patients.find(item.patient_id);
         if (pit != ctx->patients.end()) {
             highlighted_name[item.patient_id] =
                 chungchitam::highlightAnsiMulti(pit->second.name, tokens);
+            highlighted_age[item.patient_id] =
+                chungchitam::highlightAnsiMulti(std::to_string(pit->second.age), tokens);
             highlighted_diag[item.patient_id] =
                 chungchitam::highlightAnsiMulti(pit->second.diagnosis, tokens);
+            highlighted_note[item.patient_id] =
+                chungchitam::highlightAnsiMulti(pit->second.note, tokens);
         }
     }
     const auto t3_end = Clock::now();
@@ -308,22 +318,34 @@ auto bridge_search_topk(void* handle,
                                         ? it_name->second
                                         : chungchitam::highlightAnsiMulti(p.name, tokens);
 
+        const auto it_age = highlighted_age.find(doc.doc_id);
+        const std::string hi_age = (it_age != highlighted_age.end())
+                                       ? it_age->second
+                                       : chungchitam::highlightAnsiMulti(std::to_string(p.age), tokens);
+
         const auto it_diag = highlighted_diag.find(doc.doc_id);
         const std::string hi_diag = (it_diag != highlighted_diag.end())
                                         ? it_diag->second
                                         : chungchitam::highlightAnsiMulti(p.diagnosis, tokens);
 
-        const std::string snippet = snipper.buildSnippet(p, tokens, doc.matched_fields);
+        const auto it_note = highlighted_note.find(doc.doc_id);
+        const std::string hi_note = (it_note != highlighted_note.end())
+                                        ? it_note->second
+                                        : chungchitam::highlightAnsiMulti(p.note, tokens);
+
+        const std::string raw_snippet = snipper.buildSnippet(p, tokens, doc.matched_fields);
+        const std::string hi_snippet = chungchitam::highlightAnsiMulti(raw_snippet, tokens);
         const std::string mask_str = fieldMaskToLabel(doc.matched_fields);
 
         oss << "ITEM|"
             << doc.doc_id << "|"
             << doc.score << "|"
             << mask_str << "|"
-            << p.age << "|"
+            << hi_age << "|"
             << hi_name << "|"
             << hi_diag << "|"
-            << snippet << "\n";
+            << hi_snippet << "|"
+            << hi_note << "\n";
     }
 
     const auto t4_end = Clock::now();
